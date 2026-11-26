@@ -1,0 +1,193 @@
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  is_platform_admin: boolean;
+  created_at: string;
+};
+
+export type OrganizerStatus = "pending" | "approved" | "rejected" | "suspended";
+
+export type Organizer = {
+  id: string;
+  name: string;
+  legal_name: string;
+  document_type: "cpf" | "cnpj";
+  document: string;
+  phone: string;
+  city: string;
+  status: OrganizerStatus;
+  status_reason: string;
+  created_at: string;
+  role?: string;
+  owner_name?: string;
+  owner_email?: string;
+};
+
+export type OrganizerInput = Pick<
+  Organizer,
+  "name" | "legal_name" | "document_type" | "document" | "phone" | "city"
+>;
+
+export type Lot = {
+  id: string;
+  name: string;
+  price_cents: number;
+  quantity: number;
+  sold: number;
+  sales_start: string | null;
+  sales_end: string | null;
+};
+
+export type LotInput = Omit<Lot, "id" | "sold">;
+
+export type TicketType = { id: string; name: string; description: string; lots: Lot[] };
+
+export type EventStatus = "draft" | "published" | "suspended";
+
+export type EventItem = {
+  id: string;
+  organizer_id: string;
+  slug: string;
+  title: string;
+  description: string;
+  venue_name: string;
+  address: string;
+  city: string;
+  state: string;
+  starts_at: string;
+  ends_at: string | null;
+  cover_image: string;
+  fee_payer: "buyer" | "organizer";
+  status: EventStatus;
+  organizer_name?: string;
+  min_price_cents?: number | null;
+  sold?: number;
+  capacity?: number;
+  ticket_types?: TicketType[];
+};
+
+export type EventInput = Pick<
+  EventItem,
+  | "title"
+  | "description"
+  | "venue_name"
+  | "address"
+  | "city"
+  | "state"
+  | "starts_at"
+  | "ends_at"
+  | "cover_image"
+  | "fee_payer"
+>;
+
+export type PublicLot = {
+  id: string;
+  name: string;
+  price_cents: number;
+  state: "on_sale" | "upcoming" | "ended" | "sold_out";
+  sales_start: string | null;
+  sales_end: string | null;
+};
+
+export type PublicTicketType = { id: string; name: string; description: string; lots: PublicLot[] };
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, { credentials: "same-origin", ...init });
+  } catch {
+    throw new ApiError(0, "network", "Sem conexão com o servidor. Verifique sua internet e tente de novo.");
+  }
+
+  if (res.status === 204) return undefined as T;
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    if (res.status === 429) {
+      throw new ApiError(429, "rate_limited", "Muitas tentativas. Aguarde um minuto e tente de novo.");
+    }
+    throw new ApiError(
+      res.status,
+      data?.error?.code ?? "unknown",
+      data?.error?.message ?? "Algo deu errado. Tente novamente em instantes.",
+    );
+  }
+  return data as T;
+}
+
+function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return send<T>(path, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+export const api = {
+  // Conta
+  me: () => request<{ user: User }>("GET", "/auth/me"),
+  login: (email: string, password: string) =>
+    request<{ user: User }>("POST", "/auth/login", { email, password }),
+  register: (name: string, email: string, password: string) =>
+    request<{ user: User }>("POST", "/auth/register", { name, email, password }),
+  logout: () => request<void>("POST", "/auth/logout"),
+
+  // Vitrine
+  publicEvents: () => request<{ events: EventItem[] }>("GET", "/events"),
+  publicEvent: (slug: string) =>
+    request<{ event: EventItem; ticket_types: PublicTicketType[] }>("GET", `/events/${encodeURIComponent(slug)}`),
+
+  // Produtor
+  myOrganizers: () => request<{ organizers: Organizer[] }>("GET", "/organizers/mine"),
+  applyOrganizer: (input: OrganizerInput) => request<{ organizer: Organizer }>("POST", "/organizers/", input),
+  events: (org: string) => request<{ events: EventItem[] }>("GET", `/organizers/${org}/events`),
+  event: (org: string, id: string) => request<{ event: EventItem }>("GET", `/organizers/${org}/events/${id}`),
+  createEvent: (org: string, input: EventInput) =>
+    request<{ event: EventItem }>("POST", `/organizers/${org}/events`, input),
+  updateEvent: (org: string, id: string, input: EventInput) =>
+    request<{ event: EventItem }>("PUT", `/organizers/${org}/events/${id}`, input),
+  publishEvent: (org: string, id: string) => request<void>("POST", `/organizers/${org}/events/${id}/publish`),
+  unpublishEvent: (org: string, id: string) => request<void>("POST", `/organizers/${org}/events/${id}/unpublish`),
+  createTicketType: (org: string, eventId: string, name: string, description: string) =>
+    request<{ ticket_type: TicketType }>("POST", `/organizers/${org}/events/${eventId}/ticket-types`, {
+      name,
+      description,
+    }),
+  updateTicketType: (org: string, id: string, name: string, description: string) =>
+    request<void>("PUT", `/organizers/${org}/ticket-types/${id}`, { name, description }),
+  deleteTicketType: (org: string, id: string) => request<void>("DELETE", `/organizers/${org}/ticket-types/${id}`),
+  createLot: (org: string, ticketTypeId: string, input: LotInput) =>
+    request<{ lot: Lot }>("POST", `/organizers/${org}/ticket-types/${ticketTypeId}/lots`, input),
+  updateLot: (org: string, id: string, input: LotInput) =>
+    request<{ lot: Lot }>("PUT", `/organizers/${org}/lots/${id}`, input),
+  deleteLot: (org: string, id: string) => request<void>("DELETE", `/organizers/${org}/lots/${id}`),
+  uploadImage: (org: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return send<{ url: string }>(`/organizers/${org}/uploads`, { method: "POST", body: form });
+  },
+
+  // Administração
+  adminOrganizers: (status: OrganizerStatus | "") =>
+    request<{ organizers: Organizer[] }>("GET", `/admin/organizers?status=${status}`),
+  adminSetOrganizerStatus: (id: string, status: OrganizerStatus, reason: string) =>
+    request<{ organizer: Organizer }>("POST", `/admin/organizers/${id}/status`, { status, reason }),
+  adminEvents: () => request<{ events: EventItem[] }>("GET", "/admin/events"),
+  adminSuspendEvent: (id: string) => request<void>("POST", `/admin/events/${id}/suspend`),
+  adminRestoreEvent: (id: string) => request<void>("POST", `/admin/events/${id}/restore`),
+};
+
+export function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : "Algo deu errado. Tente novamente em instantes.";
+}

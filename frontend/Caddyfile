@@ -1,0 +1,31 @@
+# SITE_ADDRESS é o domínio (ex.: meubilhete.com.br). O Caddy emite e renova o HTTPS sozinho.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	# Imagens enviadas pelos produtores.
+	handle /uploads/* {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv
+		# Arquivos com hash no nome podem ficar em cache por muito tempo.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		# Rotas do React (ex.: /conta) caem no index.html.
+		try_files {path} /index.html
+		file_server
+	}
+}
