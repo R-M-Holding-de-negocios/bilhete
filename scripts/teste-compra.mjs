@@ -2,6 +2,7 @@
 // Uso: node scripts/teste-compra.mjs   — cria dados de teste e apaga no final.
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { cleanup } from "./e2e/lib.mjs";
 
 const B = "http://localhost:8080/api";
 const N = Math.floor(Math.random() * 1e6);
@@ -161,8 +162,7 @@ try {
   failed++;
   console.error("ERRO NO TESTE:", e);
 } finally {
-  const like = `%${N}@example.com`;
-  sql(`delete from tickets where holder_user_id in (select id from users where email like '${like}'); delete from orders where user_id in (select id from users where email like '${like}'); delete from events where organizer_id in (select organizer_id from organizer_members m join users u on u.id=m.user_id where u.email like '${like}'); delete from organizers where id in (select organizer_id from organizer_members m join users u on u.id=m.user_id where u.email like '${like}'); delete from users where email like '${like}'`);
+  cleanup(N);
   console.log(failed ? `\n${failed} FALHA(S)` : "\nTudo certo. Dados de teste apagados.");
   process.exit(failed ? 1 : 0);
 }

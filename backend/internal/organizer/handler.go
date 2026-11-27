@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -185,6 +186,44 @@ func (h *Handler) AdminSetStatus(w http.ResponseWriter, r *http.Request) {
 	h.audit.Log(r.Context(), audit.Entry{
 		UserID: admin.ID, Action: "organizer.status_change", Entity: "organizer", EntityID: org.ID,
 		IP: httpx.ClientIP(r), Metadata: map[string]any{"status": req.Status, "reason": req.Reason},
+	})
+	httpx.JSON(w, http.StatusOK, map[string]any{"organizer": org})
+}
+
+// walletRe aceita o formato do walletId do Asaas (UUID) e similares, sem espaços.
+var walletRe = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
+
+// AdminSetWallet cadastra a carteira do produtor no gateway, para onde vai a parte dele no split.
+func (h *Handler) AdminSetWallet(w http.ResponseWriter, r *http.Request) {
+	admin, _ := auth.UserFromContext(r.Context())
+	orgID, ok := httpx.PathUUID(w, r, "orgID")
+	if !ok {
+		return
+	}
+	var req struct {
+		WalletID string `json:"wallet_id"`
+	}
+	if err := httpx.Decode(w, r, &req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "invalid_body", "Dados enviados em formato inválido.")
+		return
+	}
+	req.WalletID = strings.TrimSpace(req.WalletID)
+	if req.WalletID != "" && !walletRe.MatchString(req.WalletID) {
+		httpx.Invalid(w, "invalid_wallet", "Carteira inválida. Copie o walletId exatamente como aparece no Asaas.")
+		return
+	}
+	org, err := h.store.SetWallet(r.Context(), orgID, req.WalletID)
+	if errors.Is(err, ErrNotFound) {
+		httpx.Error(w, http.StatusNotFound, "not_found", "Produtor não encontrado.")
+		return
+	}
+	if err != nil {
+		httpx.Internal(w, "gravar carteira do produtor", err)
+		return
+	}
+	h.audit.Log(r.Context(), audit.Entry{
+		UserID: admin.ID, Action: "organizer.set_wallet", Entity: "organizer", EntityID: org.ID,
+		IP: httpx.ClientIP(r), Metadata: map[string]any{"wallet_id": req.WalletID},
 	})
 	httpx.JSON(w, http.StatusOK, map[string]any{"organizer": org})
 }

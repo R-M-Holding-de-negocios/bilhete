@@ -23,6 +23,7 @@ type User struct {
 	Name            string    `json:"name"`
 	Email           string    `json:"email"`
 	IsPlatformAdmin bool      `json:"is_platform_admin"`
+	HasCPF          bool      `json:"has_cpf"` // CPF já informado (pedido na hora de pagar)
 	CreatedAt       time.Time `json:"created_at"`
 	passwordHash    string
 }
@@ -38,9 +39,9 @@ func (s *Store) CreateUser(ctx context.Context, name, email, passwordHash string
 	err := s.pool.QueryRow(ctx,
 		`INSERT INTO users (name, email, password_hash)
 		 VALUES ($1, $2, $3)
-		 RETURNING id, name, email, is_platform_admin, created_at`,
+		 RETURNING id, name, email, is_platform_admin, cpf IS NOT NULL, created_at`,
 		name, email, passwordHash,
-	).Scan(&u.ID, &u.Name, &u.Email, &u.IsPlatformAdmin, &u.CreatedAt)
+	).Scan(&u.ID, &u.Name, &u.Email, &u.IsPlatformAdmin, &u.HasCPF, &u.CreatedAt)
 
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
@@ -52,9 +53,9 @@ func (s *Store) CreateUser(ctx context.Context, name, email, passwordHash string
 func (s *Store) UserByEmail(ctx context.Context, email string) (User, error) {
 	var u User
 	err := s.pool.QueryRow(ctx,
-		`SELECT id, name, email, is_platform_admin, created_at, password_hash
+		`SELECT id, name, email, is_platform_admin, cpf IS NOT NULL, created_at, password_hash
 		 FROM users WHERE email = $1`, email,
-	).Scan(&u.ID, &u.Name, &u.Email, &u.IsPlatformAdmin, &u.CreatedAt, &u.passwordHash)
+	).Scan(&u.ID, &u.Name, &u.Email, &u.IsPlatformAdmin, &u.HasCPF, &u.CreatedAt, &u.passwordHash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
@@ -79,11 +80,11 @@ func (s *Store) CreateSession(ctx context.Context, userID, ip, userAgent string,
 func (s *Store) UserBySessionToken(ctx context.Context, token string) (User, error) {
 	var u User
 	err := s.pool.QueryRow(ctx,
-		`SELECT u.id, u.name, u.email, u.is_platform_admin, u.created_at
+		`SELECT u.id, u.name, u.email, u.is_platform_admin, u.cpf IS NOT NULL, u.created_at
 		 FROM sessions s JOIN users u ON u.id = s.user_id
 		 WHERE s.token_hash = $1 AND s.expires_at > now()`,
 		hashToken(token),
-	).Scan(&u.ID, &u.Name, &u.Email, &u.IsPlatformAdmin, &u.CreatedAt)
+	).Scan(&u.ID, &u.Name, &u.Email, &u.IsPlatformAdmin, &u.HasCPF, &u.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrNotFound
 	}

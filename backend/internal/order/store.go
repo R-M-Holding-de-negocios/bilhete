@@ -18,6 +18,7 @@ var (
 	ErrCouponInvalid  = errors.New("cupom inválido")
 	ErrTooManyPending = errors.New("muitos pedidos pendentes")
 	ErrNotPending     = errors.New("pedido não está pendente")
+	ErrNoWallet       = errors.New("produtor sem carteira no gateway")
 )
 
 // LotUnavailableError indica o lote que não pôde ser reservado na quantidade pedida.
@@ -87,6 +88,7 @@ type Order struct {
 	Event         EventSummary `json:"event"`
 	Items         []Item       `json:"items,omitempty"`
 	Tickets       []Ticket     `json:"tickets,omitempty"`
+	Payment       *Payment     `json:"payment,omitempty"`
 }
 
 // UserTicket é um ingresso na lista "Meus ingressos".
@@ -99,9 +101,13 @@ type UserTicket struct {
 type Store struct {
 	pool   *pgxpool.Pool
 	feeBPS int // taxa de serviço em centésimos de por cento (1000 = 10%)
+	// requireWallet: venda paga só para produtor com carteira no gateway (necessária para o split).
+	requireWallet bool
 }
 
-func NewStore(pool *pgxpool.Pool, feeBPS int) *Store { return &Store{pool: pool, feeBPS: feeBPS} }
+func NewStore(pool *pgxpool.Pool, feeBPS int, requireWallet bool) *Store {
+	return &Store{pool: pool, feeBPS: feeBPS, requireWallet: requireWallet}
+}
 
 // querier é o que pool e transação têm em comum.
 type querier interface {
@@ -128,7 +134,10 @@ const lotReturning = `l.price_cents, (SELECT t.name FROM ticket_types t WHERE t.
 // então precisa rodar dentro de uma transação.
 func (s *Store) price(ctx context.Context, q querier, eventID string, inputs []ItemInput, coupon string, reserve bool) (Quote, error) {
 	var quote Quote
-	err := q.QueryRow(ctx, `SELECT fee_payer FROM events WHERE id = $1`, eventID).Scan(&quote.FeePayer)
+	var walletID string
+	err := q.QueryRow(ctx,
+		`SELECT e.fee_payer, o.wallet_id FROM events e JOIN organizers o ON o.id = e.organizer_id WHERE e.id = $1`,
+		eventID).Scan(&quote.FeePayer, &walletID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return quote, ErrEventClosed
 	}
@@ -183,6 +192,9 @@ func (s *Store) price(ctx context.Context, q querier, eventID string, inputs []I
 	}
 
 	base := quote.SubtotalCents - quote.DiscountCents
+	if base > 0 && s.requireWallet && walletID == "" {
+		return quote, ErrNoWallet
+	}
 	quote.FeeCents = fee(base, s.feeBPS)
 	quote.TotalCents = base
 	if quote.FeePayer == "buyer" {
@@ -331,10 +343,10 @@ func (s *Store) Cancel(ctx context.Context, userID, orderID string) error {
 }
 
 // ExpireDue vence os pedidos pendentes cujo prazo acabou e libera as reservas.
-func (s *Store) ExpireDue(ctx context.Context) (int, error) {
+func (s *Store) ExpireDue(ctx context.Context) ([]string, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	defer tx.Rollback(ctx)
 	rows, err := tx.Query(ctx,
@@ -344,18 +356,18 @@ func (s *Store) ExpireDue(ctx context.Context) (int, error) {
 		 UPDATE orders o SET status = 'expired', updated_at = now()
 		 FROM due WHERE o.id = due.id RETURNING o.id`)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	for _, id := range ids {
 		if err := release(ctx, tx, id); err != nil {
-			return 0, fmt.Errorf("liberar reserva do pedido %s: %w", id, err)
+			return nil, fmt.Errorf("liberar reserva do pedido %s: %w", id, err)
 		}
 	}
-	return len(ids), tx.Commit(ctx)
+	return ids, tx.Commit(ctx)
 }
 
 // ---------- Leitura ----------
@@ -425,6 +437,10 @@ func (s *Store) Get(ctx context.Context, userID, orderID string) (Order, error) 
 		var t Ticket
 		return t, row.Scan(&t.ID, &t.Code, &t.Status, &t.Description)
 	})
+	if err != nil {
+		return o, err
+	}
+	o.Payment, err = s.latestPayment(ctx, orderID)
 	return o, err
 }
 

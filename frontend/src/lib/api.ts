@@ -3,6 +3,7 @@ export type User = {
   name: string;
   email: string;
   is_platform_admin: boolean;
+  has_cpf: boolean;
   created_at: string;
 };
 
@@ -18,6 +19,7 @@ export type Organizer = {
   city: string;
   status: OrganizerStatus;
   status_reason: string;
+  wallet_id: string;
   created_at: string;
   role?: string;
   owner_name?: string;
@@ -119,7 +121,20 @@ export type Ticket = { id: string; code: string; status: "valid" | "used" | "can
 
 export type UserTicket = Ticket & { order_id: string; event: EventSummary };
 
-export type OrderStatus = "pending" | "paid" | "expired" | "cancelled" | "refunded";
+export type OrderStatus = "pending" | "paid" | "expired" | "cancelled" | "refunded" | "needs_refund";
+
+export type PaymentMethod = "pix" | "card";
+
+export type Payment = {
+  id: string;
+  provider: "asaas" | "fake";
+  method: PaymentMethod;
+  status: "pending" | "confirmed" | "refunded" | "chargeback" | "cancelled" | "overdue";
+  value_cents: number;
+  invoice_url: string;
+  pix_payload: string;
+  created_at: string;
+};
 
 export type Order = {
   id: string;
@@ -135,6 +150,7 @@ export type Order = {
   event: EventSummary;
   items?: OrderItem[];
   tickets?: Ticket[];
+  payment?: Payment;
 };
 
 export type Coupon = {
@@ -149,6 +165,8 @@ export type Coupon = {
 };
 
 export type CouponInput = Pick<Coupon, "code" | "discount_type" | "discount_value" | "max_uses" | "valid_until">;
+
+export type SiteConfig = { payment_gateway: "asaas" | "fake"; requires_wallet: boolean; fee_bps: number };
 
 export class ApiError extends Error {
   constructor(
@@ -193,6 +211,8 @@ function request<T>(method: string, path: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
+  config: () => request<SiteConfig>("GET", "/config"),
+
   // Conta
   me: () => request<{ user: User }>("GET", "/auth/me"),
   login: (email: string, password: string) =>
@@ -214,6 +234,8 @@ export const api = {
   orders: () => request<{ orders: Order[] }>("GET", "/orders/"),
   order: (id: string) => request<{ order: Order }>("GET", `/orders/${id}`),
   cancelOrder: (id: string) => request<{ order: Order }>("POST", `/orders/${id}/cancel`),
+  payOrder: (id: string, method: PaymentMethod, cpf: string) =>
+    request<{ payment: Payment }>("POST", `/orders/${id}/pay`, { method, cpf }),
   devPayOrder: (id: string) => request<{ order: Order }>("POST", `/orders/${id}/dev-pay`),
   tickets: () => request<{ tickets: UserTicket[] }>("GET", "/tickets"),
 
@@ -260,6 +282,8 @@ export const api = {
     request<{ organizers: Organizer[] }>("GET", `/admin/organizers?status=${status}`),
   adminSetOrganizerStatus: (id: string, status: OrganizerStatus, reason: string) =>
     request<{ organizer: Organizer }>("POST", `/admin/organizers/${id}/status`, { status, reason }),
+  adminSetWallet: (id: string, wallet_id: string) =>
+    request<{ organizer: Organizer }>("POST", `/admin/organizers/${id}/wallet`, { wallet_id }),
   adminEvents: () => request<{ events: EventItem[] }>("GET", "/admin/events"),
   adminSuspendEvent: (id: string) => request<void>("POST", `/admin/events/${id}/suspend`),
   adminRestoreEvent: (id: string) => request<void>("POST", `/admin/events/${id}/restore`),

@@ -18,6 +18,7 @@ import (
 	"ticketfoco/internal/httpx"
 	"ticketfoco/internal/order"
 	"ticketfoco/internal/organizer"
+	"ticketfoco/internal/payments"
 	"ticketfoco/internal/upload"
 )
 
@@ -27,12 +28,16 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 	authH := auth.NewHandler(auth.NewStore(pool), auditLog, cfg.SessionTTL, cfg.IsProd())
 	orgH := organizer.NewHandler(organizer.NewStore(pool), auditLog)
 	eventH := event.NewHandler(event.NewStore(pool), auditLog)
-	orderH := order.NewHandler(order.NewStore(pool, cfg.FeeBPS), auditLog)
+	var gw payments.Gateway = payments.Fake{}
+	if cfg.PaymentGateway == "asaas" {
+		gw = payments.NewAsaas(cfg.AsaasBaseURL, cfg.AsaasAPIKey)
+	}
+	orderH := order.NewHandler(order.NewStore(pool, cfg.FeeBPS, gw.RequiresWallet()), auditLog, gw, cfg.AsaasWebhookToken)
 	uploadH, err := upload.NewHandler(cfg.UploadDir)
 	if err != nil {
 		return nil, err
 	}
-	go orderH.RunExpirer(ctx)
+	go orderH.RunBackground(ctx)
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
@@ -53,9 +58,18 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 			httpx.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 		})
 
+		// Configuração pública que o site precisa saber.
+		r.Get("/config", func(w http.ResponseWriter, r *http.Request) {
+			httpx.JSON(w, http.StatusOK, map[string]any{
+				"payment_gateway": gw.Name(),
+				"requires_wallet": gw.RequiresWallet(),
+				"fee_bps":         cfg.FeeBPS,
+			})
+		})
+
 		r.Route("/auth", func(r chi.Router) {
 			// Limite contra tentativa de adivinhar senha e cadastro em massa.
-			limited := r.With(httprate.LimitByIP(10, time.Minute))
+			limited := r.With(httprate.LimitByIP(cfg.AuthRateLimit, time.Minute))
 			limited.Post("/register", authH.Register)
 			limited.Post("/login", authH.Login)
 
@@ -75,11 +89,15 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 			r.Get("/", orderH.List)
 			r.Get("/{orderID}", orderH.Get)
 			r.Post("/{orderID}/cancel", orderH.Cancel)
-			if !cfg.IsProd() {
+			r.With(httprate.LimitByIP(20, time.Minute)).Post("/{orderID}/pay", orderH.Pay)
+			if gw.Name() == "fake" {
 				r.Post("/{orderID}/dev-pay", orderH.DevPay)
 			}
 		})
 		r.With(authH.RequireUser).Get("/tickets", orderH.Tickets)
+
+		// Avisos do gateway de pagamento (autenticados por token, sem sessão).
+		r.With(httprate.LimitByIP(300, time.Minute)).Post("/webhooks/asaas", orderH.Webhook)
 
 		// Área do produtor.
 		r.Route("/organizers", func(r chi.Router) {
@@ -117,6 +135,7 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 			r.Use(authH.RequireUser, auth.RequireAdmin)
 			r.Get("/organizers", orgH.AdminList)
 			r.Post("/organizers/{orgID}/status", orgH.AdminSetStatus)
+			r.Post("/organizers/{orgID}/wallet", orgH.AdminSetWallet)
 			r.Get("/events", eventH.AdminList)
 			r.Post("/events/{eventID}/suspend", eventH.AdminSuspend)
 			r.Post("/events/{eventID}/restore", eventH.AdminRestore)

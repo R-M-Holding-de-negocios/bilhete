@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { FormError, TextArea } from "../../components/Form";
+import { Field, FormError, TextArea } from "../../components/Form";
 import { Badge, Empty, LoadError, Loading, useLoad } from "../../components/ui";
 import { api, errorMessage, type EventItem, type Organizer, type OrganizerStatus } from "../../lib/api";
 import { formatDateTime, formatDocument, formatPhone } from "../../lib/format";
@@ -150,9 +150,51 @@ function OrganizerCard({ org, onChange }: { org: Organizer; onChange: () => void
           </div>
         </div>
       ) : null}
+      {org.status === "approved" ? <WalletForm org={org} onChange={onChange} /> : null}
       <div className="mt-3 empty:hidden">
         <FormError message={error} />
       </div>
+    </div>
+  );
+}
+
+// Carteira do produtor no Asaas (walletId), para onde vai a parte dele de cada venda.
+function WalletForm({ org, onChange }: { org: Organizer; onChange: () => void }) {
+  const [value, setValue] = useState(org.wallet_id);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const changed = value.trim() !== org.wallet_id;
+
+  async function save() {
+    setError(null);
+    setBusy(true);
+    try {
+      await api.adminSetWallet(org.id, value.trim());
+      onChange();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 border-t border-zinc-200 pt-4">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-64 flex-1">
+          <Field
+            label="Carteira no Asaas (walletId)"
+            hint={org.wallet_id ? "Vendas pagas liberadas." : "Sem carteira, o produtor só pode vender ingressos gratuitos."}
+            placeholder="00000000-0000-0000-0000-000000000000"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </div>
+        <button disabled={busy || !changed} onClick={save} className="btn-secondary mb-6">
+          Salvar carteira
+        </button>
+      </div>
+      <FormError message={error} />
     </div>
   );
 }

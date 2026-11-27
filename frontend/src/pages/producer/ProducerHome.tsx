@@ -4,6 +4,7 @@ import { Field, FormError, Select, SubmitButton } from "../../components/Form";
 import { Badge, Empty, LoadError, Loading, useLoad } from "../../components/ui";
 import { api, errorMessage, type EventItem, type EventStatus, type Organizer } from "../../lib/api";
 import { formatDateTime } from "../../lib/format";
+import { site, useSiteConfig } from "../../lib/site";
 
 export function ProducerHome() {
   const { data, error, reload } = useLoad(() => api.myOrganizers(), []);
@@ -144,6 +145,7 @@ export const eventStatusBadge: Record<EventStatus, { tone: "gray" | "green" | "r
 
 function EventList({ org }: { org: Organizer }) {
   const { data, error, reload } = useLoad(() => api.events(org.id), [org.id]);
+  const config = useSiteConfig();
 
   return (
     <div className="page">
@@ -156,6 +158,13 @@ function EventList({ org }: { org: Organizer }) {
           Criar evento
         </Link>
       </div>
+
+      {config?.requires_wallet && !org.wallet_id ? (
+        <p className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Sua conta de recebimento ainda não foi vinculada. Por enquanto você pode publicar eventos com ingressos
+          gratuitos; para vender ingressos pagos, fale com nosso atendimento em {site.contactEmail}.
+        </p>
+      ) : null}
 
       <div className="mt-6">
         {error ? (

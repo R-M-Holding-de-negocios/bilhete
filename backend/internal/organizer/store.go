@@ -25,6 +25,7 @@ type Organizer struct {
 	City         string    `json:"city"`
 	Status       string    `json:"status"`
 	StatusReason string    `json:"status_reason"`
+	WalletID     string    `json:"wallet_id"` // carteira no gateway (walletId do Asaas)
 	CreatedAt    time.Time `json:"created_at"`
 
 	Role       string `json:"role,omitempty"`        // papel do usuário logado
@@ -42,11 +43,11 @@ type Input struct {
 }
 
 const cols = `o.id, o.name, o.legal_name, o.document_type, o.document, o.phone, o.city,
-	o.status, o.status_reason, o.created_at`
+	o.status, o.status_reason, o.wallet_id, o.created_at`
 
 func scan(row pgx.Row, o *Organizer, extra ...any) error {
 	dest := append([]any{&o.ID, &o.Name, &o.LegalName, &o.DocumentType, &o.Document, &o.Phone, &o.City,
-		&o.Status, &o.StatusReason, &o.CreatedAt}, extra...)
+		&o.Status, &o.StatusReason, &o.WalletID, &o.CreatedAt}, extra...)
 	return row.Scan(dest...)
 }
 
@@ -144,6 +145,18 @@ func (s *Store) AdminList(ctx context.Context, status string) ([]Organizer, erro
 		list = append(list, o)
 	}
 	return list, rows.Err()
+}
+
+// SetWallet grava a carteira do produtor no gateway.
+func (s *Store) SetWallet(ctx context.Context, organizerID, walletID string) (Organizer, error) {
+	var o Organizer
+	err := scan(s.pool.QueryRow(ctx,
+		`UPDATE organizers o SET wallet_id = $2, updated_at = now() WHERE o.id = $1 RETURNING `+cols,
+		organizerID, walletID), &o)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Organizer{}, ErrNotFound
+	}
+	return o, err
 }
 
 func (s *Store) SetStatus(ctx context.Context, organizerID, status, reason, adminID string) (Organizer, error) {

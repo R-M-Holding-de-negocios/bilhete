@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { FormError } from "../components/Form";
+import { Field, FormError } from "../components/Form";
+import { QrCode } from "../components/QrCode";
 import { Badge, LoadError, Loading, useLoad } from "../components/ui";
-import { api, errorMessage, type Order, type OrderStatus } from "../lib/api";
+import { api, errorMessage, type Order, type OrderStatus, type Payment, type PaymentMethod } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { formatDateTime } from "../lib/format";
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -14,6 +16,7 @@ export const orderStatusBadge: Record<OrderStatus, { tone: "gray" | "green" | "a
   expired: { tone: "gray", label: "Prazo encerrado" },
   cancelled: { tone: "gray", label: "Cancelado" },
   refunded: { tone: "red", label: "Reembolsado" },
+  needs_refund: { tone: "red", label: "Pagamento fora do prazo" },
 };
 
 export function OrderPage() {
@@ -74,6 +77,19 @@ export function OrderPage() {
 
       {order.status === "pending" ? <Pending order={order} onChange={(o) => setData({ order: o })} /> : null}
       {order.status === "paid" ? <Tickets order={order} /> : null}
+      {order.status === "needs_refund" ? (
+        <div className="card mt-6 p-5">
+          <p className="font-medium">Seu pagamento chegou depois do prazo da reserva e os ingressos já tinham esgotado.</p>
+          <p className="mt-1 text-sm text-zinc-600">
+            Nenhum ingresso foi emitido. Nossa equipe vai devolver o valor pago pelo mesmo meio de pagamento.
+          </p>
+        </div>
+      ) : null}
+      {order.status === "refunded" ? (
+        <div className="card mt-6 p-5">
+          <p className="font-medium">O valor deste pedido foi devolvido e os ingressos foram cancelados.</p>
+        </div>
+      ) : null}
       {order.status === "expired" || order.status === "cancelled" ? (
         <div className="card mt-6 p-5">
           <p className="font-medium">
@@ -111,8 +127,30 @@ function useCountdown(until: string): string {
 
 function Pending({ order, onChange }: { order: Order; onChange: (o: Order) => void }) {
   const left = useCountdown(order.expires_at);
+  const { user, refresh } = useAuth();
+  const [payment, setPayment] = useState<Payment | null>(
+    order.payment && order.payment.status === "pending" ? order.payment : null,
+  );
+  const [method, setMethod] = useState<PaymentMethod>(order.payment?.method ?? "pix");
+  const [cpf, setCpf] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const needsCpf = !user?.has_cpf;
+
+  async function pay() {
+    setError(null);
+    setBusy(true);
+    try {
+      const p = (await api.payOrder(order.id, method, cpf)).payment;
+      setPayment(p);
+      if (needsCpf) await refresh();
+      if (p.method === "card" && p.invoice_url) window.open(p.invoice_url, "_blank", "noopener");
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function run(action: () => Promise<{ order: Order }>) {
     setError(null);
@@ -132,15 +170,75 @@ function Pending({ order, onChange }: { order: Order; onChange: (o: Order) => vo
       <p className="mt-1 text-zinc-700">
         Seus ingressos estão reservados por <span className="font-semibold tabular-nums">{left}</span>.
       </p>
-      <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-        O pagamento por Pix e cartão ainda está sendo ligado. Por enquanto não é possível concluir compras pagas.
-      </p>
+
+      {!payment ? (
+        <div className="mt-4 space-y-4">
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-zinc-800">Como você quer pagar?</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(["pix", "card"] as const).map((m) => (
+                <label
+                  key={m}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 ${
+                    method === m ? "border-brand-600 bg-brand-50" : "border-zinc-300 bg-white"
+                  }`}
+                >
+                  <input type="radio" name="method" checked={method === m} onChange={() => setMethod(m)} />
+                  <span>
+                    <span className="block font-medium">{m === "pix" ? "Pix" : "Cartão de crédito"}</span>
+                    <span className="block text-xs text-zinc-600">
+                      {m === "pix" ? "Aprovação na hora" : "Você paga na página segura do Asaas"}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {needsCpf ? (
+            <Field
+              label="CPF de quem está pagando"
+              hint="Exigido pelo banco para emitir a cobrança. Pedimos só uma vez."
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="000.000.000-00"
+              value={cpf}
+              onChange={(e) => setCpf(e.target.value)}
+            />
+          ) : null}
+          <button disabled={busy || (needsCpf && cpf.trim() === "")} onClick={pay} className="btn-primary w-full sm:w-auto">
+            {busy ? "Aguarde…" : method === "pix" ? "Gerar Pix" : "Pagar com cartão"}
+          </button>
+        </div>
+      ) : payment.method === "pix" ? (
+        <PixBox payment={payment} />
+      ) : (
+        <div className="mt-4 space-y-3">
+          {payment.invoice_url ? (
+            <>
+              <p className="text-sm text-zinc-700">
+                Conclua o pagamento na página do Asaas. Esta tela atualiza sozinha quando o pagamento for aprovado.
+              </p>
+              <a href={payment.invoice_url} target="_blank" rel="noopener" className="btn-primary">
+                Abrir página de pagamento
+              </a>
+            </>
+          ) : (
+            <p className="text-sm text-zinc-700">Pagamento com cartão simulado (ambiente de teste).</p>
+          )}
+        </div>
+      )}
+
       <div className="mt-4">
         <FormError message={error} />
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        {import.meta.env.DEV ? (
-          <button disabled={busy} onClick={() => run(() => api.devPayOrder(order.id))} className="btn-primary">
+        {payment ? (
+          <button disabled={busy} onClick={() => setPayment(null)} className="btn-secondary">
+            Pagar de outro jeito
+          </button>
+        ) : null}
+        {payment?.provider === "fake" || (!payment && import.meta.env.DEV) ? (
+          <button disabled={busy} onClick={() => run(() => api.devPayOrder(order.id))} className="btn-secondary">
             Simular pagamento (só em teste)
           </button>
         ) : null}
@@ -153,6 +251,39 @@ function Pending({ order, onChange }: { order: Order; onChange: (o: Order) => vo
         >
           Cancelar pedido
         </button>
+      </div>
+    </div>
+  );
+}
+
+function PixBox({ payment }: { payment: Payment }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(payment.pix_payload);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 3000);
+    } catch {
+      /* navegador sem permissão: a pessoa copia manualmente do campo */
+    }
+  }
+
+  return (
+    <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+      <QrCode value={payment.pix_payload} label="QR Code do Pix" />
+      <div className="w-full min-w-0 flex-1 space-y-3">
+        <p className="text-sm text-zinc-700">
+          Abra o app do seu banco, escolha pagar com Pix e leia o QR Code, ou use o código copia e cola.
+        </p>
+        <textarea readOnly value={payment.pix_payload} rows={3} className="input font-mono text-xs" onFocus={(e) => e.target.select()} />
+        <button onClick={copy} className="btn-primary">
+          {copied ? "Código copiado" : "Copiar código Pix"}
+        </button>
+        <p className="flex items-center gap-2 text-sm text-zinc-600">
+          <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-amber-500" />
+          Aguardando a confirmação do pagamento…
+        </p>
       </div>
     </div>
   );

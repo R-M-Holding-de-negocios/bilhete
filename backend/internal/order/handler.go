@@ -2,26 +2,26 @@
 package order
 
 import (
-	"context"
 	"errors"
-	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/google/uuid"
 
 	"ticketfoco/internal/audit"
 	"ticketfoco/internal/auth"
 	"ticketfoco/internal/httpx"
+	"ticketfoco/internal/payments"
 )
 
 type Handler struct {
-	store *Store
-	audit *audit.Logger
+	store        *Store
+	audit        *audit.Logger
+	gw           payments.Gateway
+	webhookToken string // token que o gateway manda no cabeçalho do webhook
 }
 
-func NewHandler(store *Store, auditLog *audit.Logger) *Handler {
-	return &Handler{store: store, audit: auditLog}
+func NewHandler(store *Store, auditLog *audit.Logger, gw payments.Gateway, webhookToken string) *Handler {
+	return &Handler{store: store, audit: auditLog, gw: gw, webhookToken: webhookToken}
 }
 
 func (h *Handler) fail(w http.ResponseWriter, where string, err error) {
@@ -41,6 +41,9 @@ func (h *Handler) fail(w http.ResponseWriter, where string, err error) {
 		httpx.Error(w, http.StatusConflict, "not_pending", "Este pedido não está mais aguardando pagamento.")
 	case errors.Is(err, ErrNotFound):
 		httpx.Error(w, http.StatusNotFound, "not_found", "Pedido não encontrado.")
+	case errors.Is(err, ErrNoWallet):
+		httpx.Error(w, http.StatusConflict, "payments_not_ready",
+			"Este produtor ainda não está habilitado para receber pagamentos. Tente mais tarde.")
 	default:
 		httpx.Internal(w, where, err)
 	}
@@ -162,6 +165,7 @@ func (h *Handler) Cancel(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, "cancelar pedido", err)
 		return
 	}
+	h.cancelCharges(r.Context(), []string{orderID})
 	h.audit.Log(r.Context(), audit.Entry{
 		UserID: user.ID, Action: "order.cancel", Entity: "order", EntityID: orderID, IP: httpx.ClientIP(r),
 	})
@@ -176,49 +180,4 @@ func (h *Handler) Tickets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"tickets": list})
-}
-
-// DevPay simula a confirmação de pagamento. Só é registrada fora de produção,
-// para testar o fluxo enquanto o gateway não está ligado.
-func (h *Handler) DevPay(w http.ResponseWriter, r *http.Request) {
-	user, _ := auth.UserFromContext(r.Context())
-	orderID, ok := httpx.PathUUID(w, r, "orderID")
-	if !ok {
-		return
-	}
-	if _, err := h.store.Get(r.Context(), user.ID, orderID); err != nil {
-		h.fail(w, "buscar pedido", err)
-		return
-	}
-	paid, err := h.store.MarkPaid(r.Context(), orderID)
-	if err != nil {
-		h.fail(w, "simular pagamento", err)
-		return
-	}
-	if !paid {
-		h.fail(w, "simular pagamento", ErrNotPending)
-		return
-	}
-	h.audit.Log(r.Context(), audit.Entry{
-		UserID: user.ID, Action: "order.dev_pay", Entity: "order", EntityID: orderID, IP: httpx.ClientIP(r),
-	})
-	h.respondOrder(w, r, user.ID, orderID, http.StatusOK)
-}
-
-// RunExpirer vence pedidos sem pagamento e devolve o estoque, até o contexto ser cancelado.
-func (h *Handler) RunExpirer(ctx context.Context) {
-	ticker := time.NewTicker(20 * time.Second)
-	defer ticker.Stop()
-	for {
-		if n, err := h.store.ExpireDue(ctx); err != nil && ctx.Err() == nil {
-			slog.Error("vencimento de pedidos", "err", err)
-		} else if n > 0 {
-			slog.Info("pedidos vencidos e estoque liberado", "pedidos", n)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
 }
