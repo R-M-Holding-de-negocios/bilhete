@@ -1,4 +1,4 @@
-module meubilhete
+module ticketfoco
 
 go 1.26.0
 

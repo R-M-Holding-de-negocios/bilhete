@@ -18,7 +18,7 @@ export function Layout() {
       <header className="border-b border-zinc-200 bg-white">
         <div className="mx-auto flex min-h-16 max-w-5xl flex-wrap items-center justify-between gap-x-4 px-4 py-2">
           <Link to="/" className="text-lg font-bold tracking-tight text-brand-600">
-            Meu Bilhete
+            Ticket Foco
           </Link>
           <nav className="flex flex-wrap items-center gap-1 text-sm">
             {loading ? null : user ? (
@@ -58,7 +58,7 @@ export function Layout() {
 
       <footer className="border-t border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap justify-between gap-2 px-4 py-6 text-sm text-zinc-500">
-          <span>Meu Bilhete · Feira de Santana e região</span>
+          <span>Ticket Foco · Feira de Santana e região</span>
           <Link to="/produtor" className="hover:text-zinc-800 hover:underline">
             Quero vender ingressos
           </Link>

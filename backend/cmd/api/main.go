@@ -11,10 +11,10 @@ import (
 	"syscall"
 	"time"
 
-	"meubilhete/internal/auth"
-	"meubilhete/internal/config"
-	"meubilhete/internal/db"
-	"meubilhete/internal/server"
+	"ticketfoco/internal/auth"
+	"ticketfoco/internal/config"
+	"ticketfoco/internal/db"
+	"ticketfoco/internal/server"
 )
 
 func main() {
@@ -53,7 +53,7 @@ func run() error {
 		return nil
 	}
 
-	handler, err := server.New(cfg, pool)
+	handler, err := server.New(ctx, cfg, pool)
 	if err != nil {
 		return err
 	}

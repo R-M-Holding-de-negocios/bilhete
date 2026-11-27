@@ -1,4 +1,4 @@
-# SITE_ADDRESS é o domínio (ex.: meubilhete.com.br). O Caddy emite e renova o HTTPS sozinho.
+# SITE_ADDRESS é o domínio (ex.: ticketfoco.com). O Caddy emite e renova o HTTPS sozinho.
 {$SITE_ADDRESS} {
 	encode zstd gzip
 

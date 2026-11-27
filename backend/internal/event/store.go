@@ -309,6 +309,9 @@ func (s *Store) DeleteTicketType(ctx context.Context, organizerID, ticketTypeID 
 		 WHERE e.id = t.event_id AND e.organizer_id = $2 AND t.id = $1
 		   AND NOT EXISTS (SELECT 1 FROM lots l WHERE l.ticket_type_id = t.id AND l.sold > 0)`,
 		ticketTypeID, organizerID)
+	if isForeignKeyViolation(err) {
+		return ErrHasSales
+	}
 	if err != nil {
 		return err
 	}
@@ -326,6 +329,11 @@ func (s *Store) DeleteTicketType(ctx context.Context, organizerID, ticketTypeID 
 		return ErrHasSales
 	}
 	return ErrNotFound
+}
+
+func isForeignKeyViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23503"
 }
 
 // ---------- Lotes ----------
@@ -362,6 +370,9 @@ func (s *Store) DeleteLot(ctx context.Context, organizerID, lotID string) error 
 		`DELETE FROM lots l USING ticket_types t, events e
 		 WHERE t.id = l.ticket_type_id AND e.id = t.event_id AND e.organizer_id = $2
 		   AND l.id = $1 AND l.sold = 0`, lotID, organizerID)
+	if isForeignKeyViolation(err) { // já apareceu em algum pedido, mesmo que vencido
+		return ErrHasSales
+	}
 	if err != nil {
 		return err
 	}

@@ -25,6 +25,7 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:?defina APP_ORIGIN no .env}
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
       UPLOAD_DIR: /data/uploads
+      PLATFORM_FEE_BPS: ${PLATFORM_FEE_BPS:-1000}
     volumes:
       - uploads:/data/uploads
     depends_on:

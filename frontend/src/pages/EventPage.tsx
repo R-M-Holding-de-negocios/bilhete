@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { Link, useParams } from "react-router";
-import { Badge, LoadError, Loading, useLoad } from "../components/ui";
-import { ApiError, api, type PublicLot, type PublicTicketType } from "../lib/api";
-import { formatDateTime, formatShortDateTime, money } from "../lib/format";
+import { Cart } from "../components/Cart";
+import { LoadError, Loading, useLoad } from "../components/ui";
+import { ApiError, api } from "../lib/api";
+import { formatDateTime } from "../lib/format";
 
 export function EventPage() {
   const { slug = "" } = useParams();
@@ -18,9 +19,9 @@ export function EventPage() {
 
   const title = data?.event?.title;
   useEffect(() => {
-    if (title) document.title = `${title} · Meu Bilhete`;
+    if (title) document.title = `${title} · Ticket Foco`;
     return () => {
-      document.title = "Meu Bilhete";
+      document.title = "Ticket Foco";
     };
   }, [title]);
 
@@ -77,10 +78,7 @@ export function EventPage() {
         <aside className="lg:col-span-2">
           <div className="card p-5 lg:sticky lg:top-6">
             <h2 className="text-lg font-semibold tracking-tight">Ingressos</h2>
-            <TicketList types={ticket_types} />
-            {event.fee_payer === "buyer" ? (
-              <p className="mt-4 text-xs text-zinc-500">Os preços não incluem a taxa de serviço.</p>
-            ) : null}
+            <Cart event={event} types={ticket_types} />
           </div>
         </aside>
       </div>
@@ -97,53 +95,5 @@ function Missing() {
         Ver outros eventos
       </Link>
     </div>
-  );
-}
-
-const lotLabel: Record<PublicLot["state"], { tone: "green" | "amber" | "gray" | "red"; text: string }> = {
-  on_sale: { tone: "green", text: "À venda" },
-  upcoming: { tone: "amber", text: "Em breve" },
-  ended: { tone: "gray", text: "Encerrado" },
-  sold_out: { tone: "red", text: "Esgotado" },
-};
-
-function TicketList({ types }: { types: PublicTicketType[] }) {
-  const withLots = types.filter((t) => t.lots.length > 0);
-  const anyOnSale = withLots.some((t) => t.lots.some((l) => l.state === "on_sale"));
-
-  if (withLots.length === 0) return <p className="mt-3 text-sm text-zinc-600">Os ingressos ainda não estão disponíveis.</p>;
-
-  return (
-    <>
-      <div className="mt-3 space-y-5">
-        {withLots.map((t) => (
-          <div key={t.id}>
-            <h3 className="text-sm font-semibold text-zinc-500 uppercase">{t.name}</h3>
-            <ul className="mt-2 space-y-2">
-              {t.lots.map((l) => (
-                <li
-                  key={l.id}
-                  className={`flex items-center justify-between gap-3 rounded-lg border border-zinc-200 px-3 py-2.5 ${
-                    l.state === "on_sale" ? "" : "bg-zinc-50 text-zinc-500"
-                  }`}
-                >
-                  <div>
-                    <p className="font-medium">{l.name}</p>
-                    <p className="text-sm">{money(l.price_cents)}</p>
-                    {l.state === "upcoming" && l.sales_start ? (
-                      <p className="text-xs">Vendas a partir de {formatShortDateTime(l.sales_start)}</p>
-                    ) : null}
-                  </div>
-                  <Badge tone={lotLabel[l.state].tone}>{lotLabel[l.state].text}</Badge>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-      <button disabled className="btn-primary mt-5 w-full">
-        {anyOnSale ? "Compra online disponível em breve" : "Vendas indisponíveis no momento"}
-      </button>
-    </>
   );
 }

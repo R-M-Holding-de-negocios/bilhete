@@ -3,9 +3,9 @@ services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-meubilhete}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-meubilhete}
-      POSTGRES_DB: ${POSTGRES_DB:-meubilhete}
+      POSTGRES_USER: ${POSTGRES_USER:-ticketfoco}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ticketfoco}
+      POSTGRES_DB: ${POSTGRES_DB:-ticketfoco}
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
@@ -24,7 +24,7 @@ services:
       APP_ENV: dev
       HTTP_ADDR: ":8080"
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:5173}
-      DATABASE_URL: postgres://${POSTGRES_USER:-meubilhete}:${POSTGRES_PASSWORD:-meubilhete}@db:5432/${POSTGRES_DB:-meubilhete}?sslmode=disable
+      DATABASE_URL: postgres://${POSTGRES_USER:-ticketfoco}:${POSTGRES_PASSWORD:-ticketfoco}@db:5432/${POSTGRES_DB:-ticketfoco}?sslmode=disable
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

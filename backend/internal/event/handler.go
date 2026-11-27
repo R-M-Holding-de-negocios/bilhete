@@ -12,10 +12,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"meubilhete/internal/audit"
-	"meubilhete/internal/auth"
-	"meubilhete/internal/httpx"
-	"meubilhete/internal/organizer"
+	"ticketfoco/internal/audit"
+	"ticketfoco/internal/auth"
+	"ticketfoco/internal/httpx"
+	"ticketfoco/internal/organizer"
 )
 
 type Handler struct {
@@ -33,7 +33,7 @@ func (h *Handler) fail(w http.ResponseWriter, where string, err error) {
 	case errors.Is(err, ErrNotFound):
 		httpx.Error(w, http.StatusNotFound, "not_found", "Não encontrado.")
 	case errors.Is(err, ErrHasSales):
-		httpx.Error(w, http.StatusConflict, "has_sales", "Não é possível apagar: já existem ingressos vendidos.")
+		httpx.Error(w, http.StatusConflict, "has_sales", "Não é possível apagar: já existem pedidos ou ingressos vendidos.")
 	case errors.Is(err, ErrBelowSold):
 		httpx.Error(w, http.StatusConflict, "below_sold", "A quantidade não pode ser menor que o total já vendido.")
 	case errors.Is(err, ErrNoLots):

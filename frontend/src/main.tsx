@@ -10,6 +10,7 @@ import { EventEditor } from "./pages/producer/EventEditor";
 import { ProducerHome } from "./pages/producer/ProducerHome";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
+import { OrderPage } from "./pages/OrderPage";
 import { Register } from "./pages/Register";
 import "./index.css";
 
@@ -51,6 +52,7 @@ createRoot(document.getElementById("root")!).render(
               }
             />
             <Route path="e/:slug" element={<EventPage />} />
+            <Route path="pedidos/:id" element={<RequireAuth><OrderPage /></RequireAuth>} />
             <Route path="produtor" element={<RequireAuth><ProducerHome /></RequireAuth>} />
             <Route path="produtor/eventos/novo" element={<RequireAuth><EventEditor key="novo" /></RequireAuth>} />
             <Route path="produtor/eventos/:id" element={<RequireAuth><EventEditor /></RequireAuth>} />

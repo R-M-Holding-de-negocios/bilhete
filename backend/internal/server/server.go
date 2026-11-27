@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -10,24 +11,28 @@ import (
 	"github.com/go-chi/httprate"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"meubilhete/internal/audit"
-	"meubilhete/internal/auth"
-	"meubilhete/internal/config"
-	"meubilhete/internal/event"
-	"meubilhete/internal/httpx"
-	"meubilhete/internal/organizer"
-	"meubilhete/internal/upload"
+	"ticketfoco/internal/audit"
+	"ticketfoco/internal/auth"
+	"ticketfoco/internal/config"
+	"ticketfoco/internal/event"
+	"ticketfoco/internal/httpx"
+	"ticketfoco/internal/order"
+	"ticketfoco/internal/organizer"
+	"ticketfoco/internal/upload"
 )
 
-func New(cfg config.Config, pool *pgxpool.Pool) (http.Handler, error) {
+// New monta as rotas e inicia as tarefas de fundo, que param quando ctx é cancelado.
+func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handler, error) {
 	auditLog := audit.New(pool)
 	authH := auth.NewHandler(auth.NewStore(pool), auditLog, cfg.SessionTTL, cfg.IsProd())
 	orgH := organizer.NewHandler(organizer.NewStore(pool), auditLog)
 	eventH := event.NewHandler(event.NewStore(pool), auditLog)
+	orderH := order.NewHandler(order.NewStore(pool, cfg.FeeBPS), auditLog)
 	uploadH, err := upload.NewHandler(cfg.UploadDir)
 	if err != nil {
 		return nil, err
 	}
+	go orderH.RunExpirer(ctx)
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
@@ -62,6 +67,20 @@ func New(cfg config.Config, pool *pgxpool.Pool) (http.Handler, error) {
 		r.Get("/events", eventH.PublicList)
 		r.Get("/events/{slug}", eventH.PublicGet)
 
+		// Compra.
+		r.With(httprate.LimitByIP(60, time.Minute)).Post("/quote", orderH.Quote)
+		r.Route("/orders", func(r chi.Router) {
+			r.Use(authH.RequireUser)
+			r.With(httprate.LimitByIP(20, time.Minute)).Post("/", orderH.Create)
+			r.Get("/", orderH.List)
+			r.Get("/{orderID}", orderH.Get)
+			r.Post("/{orderID}/cancel", orderH.Cancel)
+			if !cfg.IsProd() {
+				r.Post("/{orderID}/dev-pay", orderH.DevPay)
+			}
+		})
+		r.With(authH.RequireUser).Get("/tickets", orderH.Tickets)
+
 		// Área do produtor.
 		r.Route("/organizers", func(r chi.Router) {
 			r.Use(authH.RequireUser)
@@ -86,6 +105,10 @@ func New(cfg config.Config, pool *pgxpool.Pool) (http.Handler, error) {
 
 				r.Put("/lots/{lotID}", eventH.UpdateLot)
 				r.Delete("/lots/{lotID}", eventH.DeleteLot)
+
+				r.Get("/events/{eventID}/coupons", orderH.ListCoupons)
+				r.Post("/events/{eventID}/coupons", orderH.CreateCoupon)
+				r.Post("/coupons/{couponID}/active", orderH.SetCouponActive)
 			})
 		})
 

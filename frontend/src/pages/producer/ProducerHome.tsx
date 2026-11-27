@@ -48,7 +48,7 @@ function ApplyForm({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="mx-auto max-w-xl px-4 py-10">
-      <h1 className="text-2xl font-bold tracking-tight">Venda ingressos no Meu Bilhete</h1>
+      <h1 className="text-2xl font-bold tracking-tight">Venda ingressos no Ticket Foco</h1>
       <p className="mt-2 text-zinc-600">
         Preencha os dados de quem organiza os eventos. Nossa equipe analisa o cadastro antes de liberar as vendas.
       </p>

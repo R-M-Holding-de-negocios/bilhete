@@ -11,11 +11,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"meubilhete/internal/audit"
-	"meubilhete/internal/httpx"
+	"ticketfoco/internal/audit"
+	"ticketfoco/internal/httpx"
 )
 
-const cookieName = "mb_session"
+const cookieName = "tf_session"
 
 // Hash usado para gastar o mesmo tempo quando o e-mail não existe,
 // evitando revelar quais e-mails têm conta.

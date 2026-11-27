@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -15,6 +16,9 @@ type Config struct {
 	AppOrigin   string // endereço público do site, usado na checagem de origem
 	SessionTTL  time.Duration
 	UploadDir   string // pasta onde ficam as imagens enviadas
+	// Taxa de serviço em centésimos de por cento (1000 = 10%).
+	// Valor provisório: a taxa real depende das propostas dos gateways.
+	FeeBPS int
 }
 
 func (c Config) IsProd() bool { return c.Env == "prod" }
@@ -27,6 +31,10 @@ func Load() (Config, error) {
 		AppOrigin:   strings.TrimRight(getenv("APP_ORIGIN", "http://localhost:5173"), "/"),
 		SessionTTL:  30 * 24 * time.Hour,
 		UploadDir:   getenv("UPLOAD_DIR", "data/uploads"),
+	}
+	var err error
+	if c.FeeBPS, err = strconv.Atoi(getenv("PLATFORM_FEE_BPS", "1000")); err != nil || c.FeeBPS < 0 || c.FeeBPS > 5000 {
+		return c, errors.New("PLATFORM_FEE_BPS deve ser um número entre 0 e 5000")
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL não definida")

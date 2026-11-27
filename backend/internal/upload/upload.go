@@ -13,7 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"meubilhete/internal/httpx"
+	"ticketfoco/internal/httpx"
 )
 
 const maxBytes = 5 << 20 // 5 MB

@@ -5,6 +5,7 @@ import { Badge, LoadError, Loading, useLoad } from "../../components/ui";
 import { api, errorMessage, type EventInput, type EventItem } from "../../lib/api";
 import { fromLocalInput, toLocalInput } from "../../lib/format";
 import { eventStatusBadge } from "./ProducerHome";
+import { Coupons } from "./Coupons";
 import { Tickets } from "./Tickets";
 
 export function EventEditor() {
@@ -33,7 +34,10 @@ export function EventEditor() {
       <DetailsForm orgId={orgId} event={event} onSaved={reload} />
 
       {event ? (
-        <Tickets orgId={orgId} eventId={event.id} ticketTypes={event.ticket_types ?? []} onChange={reload} />
+        <>
+          <Tickets orgId={orgId} eventId={event.id} ticketTypes={event.ticket_types ?? []} onChange={reload} />
+          <Coupons orgId={orgId} eventId={event.id} />
+        </>
       ) : (
         <p className="mt-6 text-sm text-zinc-600">Depois de salvar, você cadastra os ingressos e os lotes.</p>
       )}
@@ -87,7 +91,7 @@ function Header({ orgId, event, onChange }: { orgId: string; event: EventItem; o
       </div>
       {event.status === "suspended" ? (
         <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-          Este evento foi suspenso pela administração do Meu Bilhete e não aparece para o público. Fale com nosso
+          Este evento foi suspenso pela administração do Ticket Foco e não aparece para o público. Fale com nosso
           atendimento.
         </p>
       ) : null}
@@ -232,7 +236,7 @@ function DetailsForm({ orgId, event, onSaved }: { orgId: string; event: EventIte
 
       <Select
         label="Quem paga a taxa de serviço"
-        hint="A taxa do Meu Bilhete pode ser somada ao preço para o comprador ou descontada do seu repasse."
+        hint="A taxa do Ticket Foco pode ser somada ao preço para o comprador ou descontada do seu repasse."
         value={form.fee_payer}
         onChange={set("fee_payer")}
       >

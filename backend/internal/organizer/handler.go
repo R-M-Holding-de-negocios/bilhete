@@ -8,10 +8,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"meubilhete/internal/audit"
-	"meubilhete/internal/auth"
-	"meubilhete/internal/brdoc"
-	"meubilhete/internal/httpx"
+	"ticketfoco/internal/audit"
+	"ticketfoco/internal/auth"
+	"ticketfoco/internal/brdoc"
+	"ticketfoco/internal/httpx"
 )
 
 type Handler struct {

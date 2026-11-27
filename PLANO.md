@@ -1,8 +1,10 @@
-# Meu Bilhete 2.0 — Plano do projeto
+# Ticket Foco — Plano do projeto
+
+**Nome:** Ticket Foco (substitui o nome anterior, que já estava em uso por terceiros). Domínio pretendido: ticketfoco.com, ainda a registrar. O ticketfoco.com.br pertence a outra pessoa. Falta consultar o INPI e o Instagram.
 
 Versão 1 · 25/11/2026 · Base: questionário de validação entre sócios
 
-Este é o plano de trabalho para construir o Meu Bilhete do zero. Ele tem três tipos de conteúdo: o que os sócios já decidiram, o que eu assumi para poder planejar (marcado como **Premissa**) e o que ainda precisa ser decidido.
+Este é o plano de trabalho para construir o Ticket Foco do zero. Ele tem três tipos de conteúdo: o que os sócios já decidiram, o que eu assumi para poder planejar (marcado como **Premissa**) e o que ainda precisa ser decidido.
 
 ---
 
@@ -149,7 +151,7 @@ Navegador (React)
 
 ### 7.1 Compra
 1. Comprador escolhe ingressos. O sistema reserva o estoque com um único `UPDATE` que só passa se houver quantidade, e cria o pedido com validade (Pix: 15 min).
-2. O sistema cria a cobrança no gateway já com o split (produtor × Meu Bilhete).
+2. O sistema cria a cobrança no gateway já com o split (produtor × Ticket Foco).
 3. O gateway avisa por webhook que o pagamento foi confirmado.
 4. O sistema marca o pedido como pago, emite os ingressos, registra a comissão do promoter e envia o e-mail.
 5. Se a reserva vencer sem pagamento, o estoque volta para o lote.
@@ -206,7 +208,7 @@ Sem data fixa; cada fase termina com algo funcionando e testável.
 ### Em paralelo ao desenvolvimento (não é código)
 - Abrir conta e pedir proposta comercial ao Asaas e ao Pagar.me (taxas, prazo de repasse, split, retenção, chargeback).
 - Advogado: contrato do produtor, Termos, Privacidade, consulta sobre revenda.
-- Definir a taxa do Meu Bilhete depois das propostas.
+- Definir a taxa do Ticket Foco depois das propostas.
 - Registrar domínio e definir nome/marca.
 - Conversar com 3 a 5 produtores locais para validar taxa e funcionalidades e achar o parceiro do piloto.
 

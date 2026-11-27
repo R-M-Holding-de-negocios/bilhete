@@ -92,6 +92,64 @@ export type PublicLot = {
 
 export type PublicTicketType = { id: string; name: string; description: string; lots: PublicLot[] };
 
+export type CartItem = { lot_id: string; quantity: number };
+
+export type OrderItem = { description: string; quantity: number; unit_price_cents: number };
+
+export type Quote = {
+  items: OrderItem[];
+  subtotal_cents: number;
+  discount_cents: number;
+  fee_cents: number;
+  total_cents: number;
+  fee_payer: "buyer" | "organizer";
+  coupon_code: string;
+};
+
+export type EventSummary = {
+  id: string;
+  slug: string;
+  title: string;
+  venue_name: string;
+  city: string;
+  starts_at: string;
+};
+
+export type Ticket = { id: string; code: string; status: "valid" | "used" | "cancelled"; description: string };
+
+export type UserTicket = Ticket & { order_id: string; event: EventSummary };
+
+export type OrderStatus = "pending" | "paid" | "expired" | "cancelled" | "refunded";
+
+export type Order = {
+  id: string;
+  status: OrderStatus;
+  subtotal_cents: number;
+  discount_cents: number;
+  fee_cents: number;
+  total_cents: number;
+  fee_payer: "buyer" | "organizer";
+  expires_at: string;
+  paid_at: string | null;
+  created_at: string;
+  event: EventSummary;
+  items?: OrderItem[];
+  tickets?: Ticket[];
+};
+
+export type Coupon = {
+  id: string;
+  code: string;
+  discount_type: "percent" | "fixed";
+  discount_value: number;
+  max_uses: number | null;
+  used: number;
+  valid_until: string | null;
+  active: boolean;
+};
+
+export type CouponInput = Pick<Coupon, "code" | "discount_type" | "discount_value" | "max_uses" | "valid_until">;
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -147,6 +205,25 @@ export const api = {
   publicEvents: () => request<{ events: EventItem[] }>("GET", "/events"),
   publicEvent: (slug: string) =>
     request<{ event: EventItem; ticket_types: PublicTicketType[] }>("GET", `/events/${encodeURIComponent(slug)}`),
+
+  // Compra
+  quote: (event_id: string, items: CartItem[], coupon_code: string) =>
+    request<{ quote: Quote }>("POST", "/quote", { event_id, items, coupon_code }),
+  createOrder: (event_id: string, items: CartItem[], coupon_code: string) =>
+    request<{ order: Order }>("POST", "/orders/", { event_id, items, coupon_code }),
+  orders: () => request<{ orders: Order[] }>("GET", "/orders/"),
+  order: (id: string) => request<{ order: Order }>("GET", `/orders/${id}`),
+  cancelOrder: (id: string) => request<{ order: Order }>("POST", `/orders/${id}/cancel`),
+  devPayOrder: (id: string) => request<{ order: Order }>("POST", `/orders/${id}/dev-pay`),
+  tickets: () => request<{ tickets: UserTicket[] }>("GET", "/tickets"),
+
+  // Cupons (produtor)
+  coupons: (org: string, eventId: string) =>
+    request<{ coupons: Coupon[] }>("GET", `/organizers/${org}/events/${eventId}/coupons`),
+  createCoupon: (org: string, eventId: string, input: CouponInput) =>
+    request<{ coupon: Coupon }>("POST", `/organizers/${org}/events/${eventId}/coupons`, input),
+  setCouponActive: (org: string, id: string, active: boolean) =>
+    request<void>("POST", `/organizers/${org}/coupons/${id}/active`, { active }),
 
   // Produtor
   myOrganizers: () => request<{ organizers: Organizer[] }>("GET", "/organizers/mine"),
