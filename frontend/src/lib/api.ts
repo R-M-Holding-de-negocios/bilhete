@@ -182,6 +182,60 @@ export type CheckinResult = {
   used_at?: string;
 };
 
+export type Role = "admin" | "finance" | "door";
+
+export type SalesTotals = {
+  paid_orders: number;
+  tickets_sold: number;
+  gross_cents: number;
+  discount_cents: number;
+  fee_cents: number;
+  net_cents: number;
+  refunded_orders: number;
+  refunded_cents: number;
+  pending_orders: number;
+  needs_refund: number;
+  checked_in: number;
+};
+
+export type LotSales = {
+  lot_id: string;
+  ticket_type: string;
+  lot: string;
+  price_cents: number;
+  quantity: number;
+  paid: number;
+  reserved: number;
+  revenue_cents: number;
+};
+
+export type Sales = { totals: SalesTotals; lots: LotSales[]; days: { day: string; tickets: number; cents: number }[] };
+
+export type ProducerOrder = {
+  id: string;
+  created_at: string;
+  paid_at: string | null;
+  status: OrderStatus;
+  buyer_name: string;
+  buyer_email: string;
+  tickets: number;
+  total_cents: number;
+  net_cents: number;
+  coupon_code: string;
+  method: "pix" | "card" | "free" | "";
+  promoter: string;
+  checked_in: number;
+  description: string;
+};
+
+export type Finance = {
+  totals: SalesTotals;
+  events: (SalesTotals & { event_id: string; title: string; starts_at: string; status: EventStatus })[];
+  methods: { method: "pix" | "card"; orders: number; cents: number }[];
+};
+
+export type Member = { user_id: string; name: string; email: string; role: Role; created_at: string };
+
 export type SiteConfig = { payment_gateway: "asaas" | "fake"; requires_wallet: boolean; fee_bps: number };
 
 export class ApiError extends Error {
@@ -292,6 +346,22 @@ export const api = {
     form.append("file", file);
     return send<{ url: string }>(`/organizers/${org}/uploads`, { method: "POST", body: form });
   },
+
+  // Painel do produtor
+  sales: (org: string, eventId: string) => request<Sales>("GET", `/organizers/${org}/events/${eventId}/sales`),
+  eventOrders: (org: string, eventId: string, status: string, q: string) =>
+    request<{ orders: ProducerOrder[] }>(
+      "GET",
+      `/organizers/${org}/events/${eventId}/orders?status=${status}&q=${encodeURIComponent(q)}`,
+    ),
+  ordersCsvUrl: (org: string, eventId: string) => `/api/organizers/${org}/events/${eventId}/orders.csv`,
+  finance: (org: string) => request<Finance>("GET", `/organizers/${org}/finance`),
+  members: (org: string) => request<{ members: Member[] }>("GET", `/organizers/${org}/members`),
+  addMember: (org: string, email: string, role: Role) =>
+    request<{ member: Member }>("POST", `/organizers/${org}/members`, { email, role }),
+  updateMember: (org: string, userId: string, role: Role) =>
+    request<void>("PUT", `/organizers/${org}/members/${userId}`, { role }),
+  removeMember: (org: string, userId: string) => request<void>("DELETE", `/organizers/${org}/members/${userId}`),
 
   // Portaria
   doorEvents: (org: string) => request<{ events: DoorEvent[] }>("GET", `/organizers/${org}/door/events`),

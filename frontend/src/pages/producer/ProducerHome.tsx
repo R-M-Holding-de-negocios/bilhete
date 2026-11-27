@@ -5,6 +5,7 @@ import { Badge, Empty, LoadError, Loading, useLoad } from "../../components/ui";
 import { api, errorMessage, type EventItem, type EventStatus, type Organizer } from "../../lib/api";
 import { formatDateTime } from "../../lib/format";
 import { site, useSiteConfig } from "../../lib/site";
+import { ProducerNav } from "./common";
 
 export function ProducerHome() {
   const { data, error, reload } = useLoad(() => api.myOrganizers(), []);
@@ -166,19 +167,14 @@ function EventList({ org }: { org: Organizer }) {
 
   return (
     <div className="page">
+      <ProducerNav org={org} />
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm text-zinc-500">{org.name}</p>
-          <h1 className="text-2xl font-bold tracking-tight">Meus eventos</h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/portaria" className="btn-secondary">
-            Portaria
-          </Link>
+        <h1 className="text-2xl font-bold tracking-tight">Meus eventos</h1>
+        {org.role === "admin" ? (
           <Link to="/produtor/eventos/novo" className="btn-primary">
             Criar evento
           </Link>
-        </div>
+        ) : null}
       </div>
 
       {config?.requires_wallet && !org.wallet_id ? (
@@ -200,7 +196,7 @@ function EventList({ org }: { org: Organizer }) {
         ) : (
           <ul className="card divide-y divide-zinc-200">
             {data.events.map((e) => (
-              <EventRow key={e.id} event={e} />
+              <EventRow key={e.id} event={e} canEdit={org.role === "admin"} />
             ))}
           </ul>
         )}
@@ -209,12 +205,12 @@ function EventList({ org }: { org: Organizer }) {
   );
 }
 
-function EventRow({ event }: { event: EventItem }) {
+function EventRow({ event, canEdit }: { event: EventItem; canEdit: boolean }) {
   const badge = eventStatusBadge[event.status];
   return (
     <li>
       <Link
-        to={`/produtor/eventos/${event.id}`}
+        to={canEdit ? `/produtor/eventos/${event.id}` : `/produtor/eventos/${event.id}/vendas`}
         className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4 hover:bg-zinc-50"
       >
         <div className="min-w-0">

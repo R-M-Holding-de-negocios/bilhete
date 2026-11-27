@@ -21,6 +21,7 @@ import (
 	"ticketfoco/internal/order"
 	"ticketfoco/internal/organizer"
 	"ticketfoco/internal/payments"
+	"ticketfoco/internal/report"
 	"ticketfoco/internal/ticket"
 	"ticketfoco/internal/upload"
 )
@@ -43,6 +44,7 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 	go orderH.RunBackground(ctx)
 
 	ticketH := ticket.NewHandler(pool, auditLog)
+	reportH := report.NewHandler(pool)
 	var sender mail.Sender = mail.Log{}
 	if cfg.SMTPHost != "" {
 		sender = mail.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.MailFrom}
@@ -124,9 +126,7 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 					r.Use(orgH.RequireRole(organizer.RoleAdmin))
 					r.With(httprate.LimitByIP(30, time.Minute)).Post("/uploads", uploadH.Upload)
 
-					r.Get("/events", eventH.List)
 					r.Post("/events", eventH.Create)
-					r.Get("/events/{eventID}", eventH.Get)
 					r.Put("/events/{eventID}", eventH.Update)
 					r.Post("/events/{eventID}/publish", eventH.Publish)
 					r.Post("/events/{eventID}/unpublish", eventH.Unpublish)
@@ -142,6 +142,22 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 					r.Get("/events/{eventID}/coupons", orderH.ListCoupons)
 					r.Post("/events/{eventID}/coupons", orderH.CreateCoupon)
 					r.Post("/coupons/{couponID}/active", orderH.SetCouponActive)
+
+					r.Get("/members", orgH.Members)
+					r.Post("/members", orgH.AddMember)
+					r.Put("/members/{userID}", orgH.UpdateMember)
+					r.Delete("/members/{userID}", orgH.RemoveMember)
+				})
+
+				// Leitura de eventos, vendas e financeiro (administrador ou financeiro).
+				r.Group(func(r chi.Router) {
+					r.Use(orgH.RequireRole(organizer.RoleAdmin, organizer.RoleFinance))
+					r.Get("/events", eventH.List)
+					r.Get("/events/{eventID}", eventH.Get)
+					r.Get("/events/{eventID}/sales", reportH.Sales)
+					r.Get("/events/{eventID}/orders", reportH.Orders)
+					r.Get("/events/{eventID}/orders.csv", reportH.OrdersCSV)
+					r.Get("/finance", reportH.Finance)
 				})
 
 				// Portaria (administrador ou portaria).

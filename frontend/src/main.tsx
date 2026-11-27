@@ -8,6 +8,9 @@ import { Admin } from "./pages/admin/Admin";
 import { EventPage } from "./pages/EventPage";
 import { EventEditor } from "./pages/producer/EventEditor";
 import { ProducerHome } from "./pages/producer/ProducerHome";
+import { EventSales } from "./pages/producer/EventSales";
+import { Finance } from "./pages/producer/Finance";
+import { Team } from "./pages/producer/Team";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
 import { OrderPage } from "./pages/OrderPage";
@@ -57,6 +60,9 @@ createRoot(document.getElementById("root")!).render(
             <Route path="produtor" element={<RequireAuth><ProducerHome /></RequireAuth>} />
             <Route path="produtor/eventos/novo" element={<RequireAuth><EventEditor key="novo" /></RequireAuth>} />
             <Route path="produtor/eventos/:id" element={<RequireAuth><EventEditor /></RequireAuth>} />
+            <Route path="produtor/eventos/:id/vendas" element={<RequireAuth><EventSales /></RequireAuth>} />
+            <Route path="produtor/financeiro" element={<RequireAuth><Finance /></RequireAuth>} />
+            <Route path="produtor/equipe" element={<RequireAuth><Team /></RequireAuth>} />
             <Route path="portaria" element={<RequireAuth><DoorHome /></RequireAuth>} />
             <Route path="portaria/:orgId/:eventId" element={<RequireAuth><DoorScanner /></RequireAuth>} />
             <Route path="admin" element={<RequireAuth><Admin /></RequireAuth>} />

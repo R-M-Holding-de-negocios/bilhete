@@ -76,6 +76,9 @@ function Header({ orgId, event, onChange }: { orgId: string; event: EventItem; o
           </button>
         ) : event.status === "published" ? (
           <div className="flex gap-2">
+            <Link to={`/produtor/eventos/${event.id}/vendas`} className="btn-secondary">
+              Vendas
+            </Link>
             <Link to={`/e/${event.slug}`} className="btn-secondary">
               Ver página
             </Link>
