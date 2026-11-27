@@ -27,6 +27,13 @@ type Config struct {
 	AsaasAPIKey       string
 	AsaasBaseURL      string
 	AsaasWebhookToken string // token que o Asaas envia no cabeçalho asaas-access-token
+
+	// E-mail. Sem SMTP_HOST, os e-mails só vão para o log.
+	SMTPHost     string
+	SMTPPort     int
+	SMTPUser     string
+	SMTPPassword string
+	MailFrom     string
 }
 
 func (c Config) IsProd() bool { return c.Env == "prod" }
@@ -64,6 +71,13 @@ func Load() (Config, error) {
 	}
 	if c.AuthRateLimit, err = strconv.Atoi(getenv("AUTH_RATE_LIMIT", "10")); err != nil || c.AuthRateLimit < 1 {
 		return c, errors.New("AUTH_RATE_LIMIT deve ser um número positivo")
+	}
+	c.SMTPHost = os.Getenv("SMTP_HOST")
+	c.SMTPUser = os.Getenv("SMTP_USER")
+	c.SMTPPassword = os.Getenv("SMTP_PASSWORD")
+	c.MailFrom = getenv("MAIL_FROM", "Ticket Foco <ingressos@ticketfoco.com>")
+	if c.SMTPPort, err = strconv.Atoi(getenv("SMTP_PORT", "587")); err != nil || c.SMTPPort < 1 || c.SMTPPort > 65535 {
+		return c, errors.New("SMTP_PORT inválida")
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL não definida")

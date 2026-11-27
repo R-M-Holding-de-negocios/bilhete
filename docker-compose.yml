@@ -26,6 +26,9 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:5173}
       DATABASE_URL: postgres://${POSTGRES_USER:-ticketfoco}:${POSTGRES_PASSWORD:-ticketfoco}@db:5432/${POSTGRES_DB:-ticketfoco}?sslmode=disable
       # Sem ASAAS_API_KEY o pagamento é simulado. Com a chave do sandbox, as cobranças vão para o Asaas de teste.
+      # E-mails vão para o Mailpit: veja em http://localhost:8025
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
       AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-300}
       ASAAS_API_KEY: ${ASAAS_API_KEY:-}
       ASAAS_BASE_URL: ${ASAAS_BASE_URL:-https://api-sandbox.asaas.com/v3}
@@ -39,6 +42,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # Caixa de e-mail falsa para desenvolvimento.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8025:8025"
 
 volumes:
   pgdata:

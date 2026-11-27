@@ -12,6 +12,7 @@ import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
 import { OrderPage } from "./pages/OrderPage";
 import { Register } from "./pages/Register";
+import { DoorHome, DoorScanner } from "./pages/door/Door";
 import "./index.css";
 
 // Só mostra a página para quem está logado; os demais vão para o login e voltam depois.
@@ -56,6 +57,8 @@ createRoot(document.getElementById("root")!).render(
             <Route path="produtor" element={<RequireAuth><ProducerHome /></RequireAuth>} />
             <Route path="produtor/eventos/novo" element={<RequireAuth><EventEditor key="novo" /></RequireAuth>} />
             <Route path="produtor/eventos/:id" element={<RequireAuth><EventEditor /></RequireAuth>} />
+            <Route path="portaria" element={<RequireAuth><DoorHome /></RequireAuth>} />
+            <Route path="portaria/:orgId/:eventId" element={<RequireAuth><DoorScanner /></RequireAuth>} />
             <Route path="admin" element={<RequireAuth><Admin /></RequireAuth>} />
             <Route path="*" element={<NotFound />} />
           </Route>

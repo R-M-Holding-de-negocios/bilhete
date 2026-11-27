@@ -77,9 +77,11 @@ export function randomCPF() {
   return d.join("");
 }
 
+let sellers = 0;
+
 /** Produtor aprovado com um evento publicado e um tipo de ingresso. */
 export async function setupEvent({ feePayer = "buyer", startsInMs = 30 * 864e5, wallet = "" } = {}) {
-  const seller = await user("vendedor");
+  const seller = await user(sellers++ === 0 ? "vendedor" : `vendedor${sellers}`);
   const org = (
     await seller.call("POST", "/organizers/", {
       name: "Produtora Teste",
@@ -134,6 +136,7 @@ export function cleanup(n = N) {
   const orders = `(select id from orders where user_id in ${users} or event_id in ${events})`;
   const stmts = [
     `delete from webhook_events where payload->'payment'->>'externalReference' in (select id::text from orders where id in ${orders})`,
+    `delete from jobs where payload->>'order_id' in (select id::text from orders where id in ${orders})`,
     `delete from payments where order_id in ${orders}`,
     `delete from tickets where order_id in ${orders}`,
     `delete from orders where id in ${orders}`,
@@ -156,4 +159,17 @@ export function finish() {
 export function fail(e) {
   failed++;
   console.error("ERRO NO TESTE:", e);
+}
+
+/** Busca os e-mails recebidos pelo Mailpit (ambiente local) para um destinatário. */
+export async function inbox(to, { wait = 15000 } = {}) {
+  const until = Date.now() + wait;
+  for (;;) {
+    const r = await fetch(`http://localhost:8025/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
+    const list = (await r.json()).messages ?? [];
+    if (list.length > 0 || Date.now() > until) {
+      return Promise.all(list.map(async (m) => (await fetch(`http://localhost:8025/api/v1/message/${m.ID}`)).json()));
+    }
+    await sleep(1000);
+  }
 }

@@ -16,9 +16,12 @@ import (
 	"ticketfoco/internal/config"
 	"ticketfoco/internal/event"
 	"ticketfoco/internal/httpx"
+	"ticketfoco/internal/jobs"
+	"ticketfoco/internal/mail"
 	"ticketfoco/internal/order"
 	"ticketfoco/internal/organizer"
 	"ticketfoco/internal/payments"
+	"ticketfoco/internal/ticket"
 	"ticketfoco/internal/upload"
 )
 
@@ -38,6 +41,16 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 		return nil, err
 	}
 	go orderH.RunBackground(ctx)
+
+	ticketH := ticket.NewHandler(pool, auditLog)
+	var sender mail.Sender = mail.Log{}
+	if cfg.SMTPHost != "" {
+		sender = mail.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.MailFrom}
+	}
+	mailer := ticket.NewMailer(pool, sender, cfg.AppOrigin)
+	worker := jobs.NewWorker(pool)
+	worker.Handle(ticket.JobOrderPaidEmail, mailer.SendOrderPaid)
+	go worker.Run(ctx)
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
@@ -106,27 +119,37 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 			r.Get("/mine", orgH.Mine)
 
 			r.Route("/{orgID}", func(r chi.Router) {
-				r.Use(orgH.RequireApprovedAdmin)
-				r.With(httprate.LimitByIP(30, time.Minute)).Post("/uploads", uploadH.Upload)
+				// Administrador do produtor: eventos, ingressos, cupons.
+				r.Group(func(r chi.Router) {
+					r.Use(orgH.RequireRole(organizer.RoleAdmin))
+					r.With(httprate.LimitByIP(30, time.Minute)).Post("/uploads", uploadH.Upload)
 
-				r.Get("/events", eventH.List)
-				r.Post("/events", eventH.Create)
-				r.Get("/events/{eventID}", eventH.Get)
-				r.Put("/events/{eventID}", eventH.Update)
-				r.Post("/events/{eventID}/publish", eventH.Publish)
-				r.Post("/events/{eventID}/unpublish", eventH.Unpublish)
-				r.Post("/events/{eventID}/ticket-types", eventH.CreateTicketType)
+					r.Get("/events", eventH.List)
+					r.Post("/events", eventH.Create)
+					r.Get("/events/{eventID}", eventH.Get)
+					r.Put("/events/{eventID}", eventH.Update)
+					r.Post("/events/{eventID}/publish", eventH.Publish)
+					r.Post("/events/{eventID}/unpublish", eventH.Unpublish)
+					r.Post("/events/{eventID}/ticket-types", eventH.CreateTicketType)
 
-				r.Put("/ticket-types/{ticketTypeID}", eventH.UpdateTicketType)
-				r.Delete("/ticket-types/{ticketTypeID}", eventH.DeleteTicketType)
-				r.Post("/ticket-types/{ticketTypeID}/lots", eventH.CreateLot)
+					r.Put("/ticket-types/{ticketTypeID}", eventH.UpdateTicketType)
+					r.Delete("/ticket-types/{ticketTypeID}", eventH.DeleteTicketType)
+					r.Post("/ticket-types/{ticketTypeID}/lots", eventH.CreateLot)
 
-				r.Put("/lots/{lotID}", eventH.UpdateLot)
-				r.Delete("/lots/{lotID}", eventH.DeleteLot)
+					r.Put("/lots/{lotID}", eventH.UpdateLot)
+					r.Delete("/lots/{lotID}", eventH.DeleteLot)
 
-				r.Get("/events/{eventID}/coupons", orderH.ListCoupons)
-				r.Post("/events/{eventID}/coupons", orderH.CreateCoupon)
-				r.Post("/coupons/{couponID}/active", orderH.SetCouponActive)
+					r.Get("/events/{eventID}/coupons", orderH.ListCoupons)
+					r.Post("/events/{eventID}/coupons", orderH.CreateCoupon)
+					r.Post("/coupons/{couponID}/active", orderH.SetCouponActive)
+				})
+
+				// Portaria (administrador ou portaria).
+				r.Group(func(r chi.Router) {
+					r.Use(orgH.RequireRole(organizer.RoleAdmin, organizer.RoleDoor))
+					r.Get("/door/events", ticketH.DoorEvents)
+					r.With(httprate.LimitByIP(240, time.Minute)).Post("/events/{eventID}/checkin", ticketH.Checkin)
+				})
 			})
 		})
 

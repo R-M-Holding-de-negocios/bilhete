@@ -289,24 +289,41 @@ function PixBox({ payment }: { payment: Payment }) {
   );
 }
 
+export const ticketStatus = {
+  valid: { tone: "green", label: "Válido" },
+  used: { tone: "gray", label: "Utilizado" },
+  cancelled: { tone: "red", label: "Cancelado" },
+} as const;
+
 function Tickets({ order }: { order: Order }) {
+  const total = order.tickets?.length ?? 0;
   return (
     <div className="mt-6">
       <h2 className="text-lg font-semibold tracking-tight">Seus ingressos</h2>
-      <ul className="mt-3 space-y-3">
+      <p className="mt-1 text-sm text-zinc-600">
+        Apresente o QR Code na entrada. Cada código vale para uma única entrada; não compartilhe prints.
+      </p>
+      <ul className="mt-4 grid gap-4 sm:grid-cols-2">
         {order.tickets?.map((t, i) => (
-          <li key={t.id} className="card flex items-center justify-between gap-4 p-4">
-            <div>
-              <p className="font-medium">{t.description}</p>
-              <p className="text-sm text-zinc-600">
-                Ingresso {i + 1} de {order.tickets?.length}
-              </p>
+          <li key={t.id} className="card flex flex-col items-center gap-3 p-5 text-center">
+            <div className="flex w-full items-center justify-between gap-2 text-left">
+              <div className="min-w-0">
+                <p className="truncate font-medium">{t.description}</p>
+                <p className="text-sm text-zinc-600">
+                  Ingresso {i + 1} de {total}
+                </p>
+              </div>
+              <Badge tone={ticketStatus[t.status].tone}>{ticketStatus[t.status].label}</Badge>
             </div>
-            <Badge tone={t.status === "valid" ? "green" : "gray"}>{t.status === "valid" ? "Válido" : "Utilizado"}</Badge>
+            {t.status === "valid" ? (
+              <>
+                <QrCode value={t.code} size={200} label={`QR Code do ingresso ${i + 1}`} />
+                <p className="font-mono text-xs break-all text-zinc-500">{t.code}</p>
+              </>
+            ) : null}
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-sm text-zinc-600">O QR Code de cada ingresso aparecerá aqui e será enviado por e-mail.</p>
     </div>
   );
 }

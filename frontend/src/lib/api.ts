@@ -166,6 +166,22 @@ export type Coupon = {
 
 export type CouponInput = Pick<Coupon, "code" | "discount_type" | "discount_value" | "max_uses" | "valid_until">;
 
+export type DoorEvent = {
+  id: string;
+  title: string;
+  venue_name: string;
+  starts_at: string;
+  tickets: number;
+  checked_in: number;
+};
+
+export type CheckinResult = {
+  result: "ok" | "already_used" | "cancelled" | "wrong_event" | "not_found";
+  description?: string;
+  holder_name?: string;
+  used_at?: string;
+};
+
 export type SiteConfig = { payment_gateway: "asaas" | "fake"; requires_wallet: boolean; fee_bps: number };
 
 export class ApiError extends Error {
@@ -276,6 +292,11 @@ export const api = {
     form.append("file", file);
     return send<{ url: string }>(`/organizers/${org}/uploads`, { method: "POST", body: form });
   },
+
+  // Portaria
+  doorEvents: (org: string) => request<{ events: DoorEvent[] }>("GET", `/organizers/${org}/door/events`),
+  checkin: (org: string, eventId: string, code: string) =>
+    request<{ checkin: CheckinResult }>("POST", `/organizers/${org}/events/${eventId}/checkin`, { code }),
 
   // Administração
   adminOrganizers: (status: OrganizerStatus | "") =>

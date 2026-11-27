@@ -10,6 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"ticketfoco/internal/jobs"
 )
 
 var (
@@ -303,8 +305,21 @@ func markPaid(ctx context.Context, tx pgx.Tx, orderID string) (bool, error) {
 		 SELECT i.order_id, i.id, $2, $3, replace(gen_random_uuid()::text, '-', '')
 		 FROM order_items i, generate_series(1, i.quantity)
 		 WHERE i.order_id = $1`, orderID, eventID, userID)
-	return err == nil, err
+	if err != nil {
+		return false, err
+	}
+	// O e-mail com os ingressos entra na fila na mesma transação: só sai se o pagamento for gravado.
+	if err := jobs.Enqueue(ctx, tx, JobOrderPaidEmail, map[string]string{"order_id": orderID}); err != nil {
+		return false, err
+	}
+	return true, afterPaid(ctx, tx, orderID)
 }
+
+// JobOrderPaidEmail é o tipo da tarefa de envio dos ingressos (tratada no pacote ticket).
+const JobOrderPaidEmail = "order_paid_email"
+
+// afterPaid é o ponto para outros módulos reagirem ao pagamento dentro da mesma transação.
+var afterPaid = func(ctx context.Context, tx pgx.Tx, orderID string) error { return nil }
 
 // release devolve ao lote e ao cupom o que um pedido tinha reservado.
 func release(ctx context.Context, tx pgx.Tx, orderID string) error {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -92,9 +93,25 @@ func (h *Handler) Mine(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]any{"organizers": list})
 }
 
+// Papéis da equipe de um produtor.
+const (
+	RoleAdmin   = "admin"   // tudo
+	RoleFinance = "finance" // vendas, pedidos e financeiro
+	RoleDoor    = "door"    // só portaria
+)
+
 // RequireApprovedAdmin libera a rota só para administradores de um produtor aprovado.
-// Lê o produtor do parâmetro {orgID} e o coloca no contexto.
 func (h *Handler) RequireApprovedAdmin(next http.Handler) http.Handler {
+	return h.RequireRole(RoleAdmin)(next)
+}
+
+// RequireRole libera a rota para membros de um produtor aprovado com um dos papéis indicados.
+// Lê o produtor do parâmetro {orgID} e o coloca no contexto.
+func (h *Handler) RequireRole(roles ...string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler { return h.requireRole(roles, next) }
+}
+
+func (h *Handler) requireRole(roles []string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, _ := auth.UserFromContext(r.Context())
 		orgID, ok := httpx.PathUUID(w, r, "orgID")
@@ -110,7 +127,7 @@ func (h *Handler) RequireApprovedAdmin(next http.Handler) http.Handler {
 			httpx.Internal(w, "conferir acesso ao produtor", err)
 			return
 		}
-		if org.Role != "admin" {
+		if !slices.Contains(roles, org.Role) {
 			httpx.Error(w, http.StatusForbidden, "forbidden", "Seu acesso não permite esta ação.")
 			return
 		}

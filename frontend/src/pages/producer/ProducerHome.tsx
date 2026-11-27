@@ -16,7 +16,24 @@ export function ProducerHome() {
   const org = data.organizers[0];
   if (!org) return <ApplyForm onDone={reload} />;
   if (org.status !== "approved") return <StatusCard org={org} />;
+  if (org.role === "door") return <DoorOnly org={org} />;
   return <EventList org={org} />;
+}
+
+// Quem é só da portaria vai direto para o leitor.
+function DoorOnly({ org }: { org: Organizer }) {
+  return (
+    <div className="mx-auto max-w-xl px-4 py-10">
+      <div className="card p-6">
+        <p className="text-sm text-zinc-500">{org.name}</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight">Equipe de portaria</h1>
+        <p className="mt-2 text-zinc-600">Seu acesso permite validar os ingressos na entrada dos eventos.</p>
+        <Link to="/portaria" className="btn-primary mt-5">
+          Abrir a portaria
+        </Link>
+      </div>
+    </div>
+  );
 }
 
 function ApplyForm({ onDone }: { onDone: () => void }) {
@@ -154,9 +171,14 @@ function EventList({ org }: { org: Organizer }) {
           <p className="text-sm text-zinc-500">{org.name}</p>
           <h1 className="text-2xl font-bold tracking-tight">Meus eventos</h1>
         </div>
-        <Link to="/produtor/eventos/novo" className="btn-primary">
-          Criar evento
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/portaria" className="btn-secondary">
+            Portaria
+          </Link>
+          <Link to="/produtor/eventos/novo" className="btn-primary">
+            Criar evento
+          </Link>
+        </div>
       </div>
 
       {config?.requires_wallet && !org.wallet_id ? (

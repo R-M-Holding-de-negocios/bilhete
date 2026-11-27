@@ -3,7 +3,7 @@ import { Badge, Empty, LoadError, Loading, useLoad } from "../components/ui";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatDateTime } from "../lib/format";
-import { orderStatusBadge } from "./OrderPage";
+import { orderStatusBadge, ticketStatus } from "./OrderPage";
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -46,9 +46,7 @@ export function Account() {
                         <p className="text-sm text-zinc-600">{formatDateTime(t.event.starts_at)}</p>
                         <p className="mt-1 text-sm">{t.description}</p>
                       </div>
-                      <Badge tone={t.status === "valid" ? "green" : "gray"}>
-                        {t.status === "valid" ? "Válido" : "Utilizado"}
-                      </Badge>
+                      <Badge tone={ticketStatus[t.status].tone}>{ticketStatus[t.status].label}</Badge>
                     </Link>
                   </li>
                 ))}
