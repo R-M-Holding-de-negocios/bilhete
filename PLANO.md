@@ -2,6 +2,110 @@
 
 **Nome:** Ticket Foco (substitui o nome anterior, que já estava em uso por terceiros). Domínio pretendido: ticketfoco.com, ainda a registrar. O ticketfoco.com.br pertence a outra pessoa. Falta consultar o INPI e o Instagram.
 
+Este arquivo tem duas partes:
+
+- **Parte 1 — Execução:** objetivo, estado atual, etapas de construção, critério de pronto e decisões tomadas durante o trabalho. É atualizada a cada etapa.
+- **Parte 2 — Plano do produto:** o plano original (escopo, arquitetura, modelo de dados, fluxos, riscos). Continua valendo como referência.
+
+Perguntas que só os sócios podem responder ficam em [PENDENCIAS.md](PENDENCIAS.md).
+
+---
+
+# Parte 1 — Execução
+
+Atualizado em 27/11/2026. Trabalho feito na branch `claude/bilhete` (a `main` não é alterada).
+
+## 1.1 Objetivo
+
+Colocar no ar uma plataforma web de venda e gestão de ingressos para produtores de Feira de Santana e região: o produtor cadastra o evento e os lotes, o comprador paga com Pix ou cartão, recebe o ingresso com QR Code, a portaria valida a entrada pelo celular, promoters vendem por link com comissão calculada e o ingresso pode ser transferido com segurança.
+
+O objetivo desta rodada é deixar **todo o software do MVP pronto e testado no ambiente local**, de forma que o que faltar para o lançamento seja apenas o que depende dos sócios: credenciais do Asaas, decisões comerciais, textos jurídicos revisados, domínio e VPS.
+
+## 1.2 Estado encontrado (27/11/2026)
+
+| Parte | Situação |
+|---|---|
+| Fase 0 — Fundação | Pronta: Docker, Postgres com migrações, login com sessão, CI, scripts de deploy e backup |
+| Fase 1 — Catálogo | Pronta: cadastro e aprovação de produtor, eventos, tipos, lotes, upload de capa, vitrine, admin básico |
+| Fase 2 — Compra | Metade: pedido, reserva atômica de estoque, vencimento em 15 min, cupons, gratuito e "Simular pagamento". **Falta o pagamento real (Asaas) e os webhooks** |
+| Fase 3 — Ingresso | Ingressos são emitidos no banco. **Falta QR Code, e-mail e leitor da portaria** |
+| Fase 4 — Painel do produtor | Só cupons. **Falta vendas, financeiro e equipe com papéis** |
+| Fase 5 — Promoters e transferência | **Não começada** |
+| Fase 6 — Admin e blindagem | Admin só aprova produtores e suspende eventos. **Falta pedidos, usuários, auditoria, textos legais, cabeçalhos de segurança, prévia de link** |
+
+Testes encontrados: `go vet` e `go test` passando, build do frontend passando, `scripts/teste-compra.mjs` passando (todos os 40+ itens).
+
+O trabalho da Fase 2 estava sem commit na `main`; foi guardado como primeiro commit da branch `claude/bilhete`.
+
+## 1.3 Etapas de construção
+
+Cada etapa termina com `go vet`, `go test`, build do frontend e os testes de ponta a ponta passando, e um commit.
+
+| # | Etapa | Entrega |
+|---|---|---|
+| E1 | Pagamento | Camada `payments` com interface única; cliente Asaas (cliente, cobrança com split, QR do Pix, consulta por referência); gateway "simulado" para desenvolvimento; CPF do comprador no checkout; webhook com token, gravação idempotente e processamento; pagamento que chega com pedido vencido; estorno e chargeback cancelam ingressos; conciliação periódica; `walletId` do produtor cadastrado pelo admin |
+| E2 | Ingresso | QR Code na tela do pedido e em "Meus ingressos"; fila de e-mails no Postgres com envio por SMTP (Mailpit no ambiente local); e-mail de ingresso; leitor da portaria no navegador (câmera + digitação do código) com validação atômica |
+| E3 | Painel do produtor | Papéis administrador / financeiro / portaria aplicados nas rotas; equipe (adicionar por e-mail, trocar papel, remover); painel de vendas por evento (por lote, receita, taxa, check-ins); lista de pedidos do evento; resumo financeiro |
+| E4 | Promoters e transferência | Promoters por evento com código e comissão; link `?p=codigo` grava o promoter no pedido; comissão pendente → liberada / cancelada; painel do promoter; transferência por e-mail com aceite, troca do código do QR e bloqueio perto do evento |
+| E5 | Admin e blindagem | Admin: pedidos, usuários, registro de auditoria, `walletId`; páginas de Termos e Privacidade (rascunho marcado para revisão do advogado); exportação dos dados do titular (LGPD); cabeçalhos de segurança no Caddy; prévia de link do evento (título, descrição e imagem para WhatsApp/Instagram); teste de carga da reserva |
+| E6 | Fechamento | README e PLANO atualizados, checklist de lançamento, PENDENCIAS revisado |
+
+## 1.4 Critério de pronto
+
+A rodada está pronta quando, no ambiente local (`docker compose up -d` + `npm run dev`):
+
+1. Um produtor aprovado publica um evento; um comprador compra com o gateway simulado; o ingresso aparece com QR Code na conta e chega por e-mail (visível no Mailpit).
+2. A portaria lê o QR: a primeira leitura entra, a segunda é recusada com o horário da primeira.
+3. Uma venda pelo link do promoter aparece no painel dele com a comissão.
+4. Um ingresso transferido muda de dono e o QR antigo deixa de funcionar.
+5. O produtor vê vendas por lote, pedidos e resumo financeiro; um membro com papel "portaria" só consegue validar ingressos.
+6. O admin vê pedidos, usuários e auditoria e cadastra o `walletId` do produtor.
+7. O webhook do Asaas é aceito só com o token certo, o mesmo aviso duas vezes não gera ingresso duplicado, e estorno cancela os ingressos (coberto por teste automatizado).
+8. `go vet`, `go test`, `npm run build` e os scripts de ponta a ponta passam.
+
+Fica **fora** do critério (depende dos sócios, ver PENDENCIAS.md): teste real no sandbox do Asaas, split em produção, criação automática de subcontas, textos jurídicos finais, taxa definitiva, domínio e VPS.
+
+## 1.5 Decisões tomadas durante a execução
+
+Registradas aqui para os sócios revisarem. Todas são fáceis de trocar depois.
+
+| # | Decisão | Motivo |
+|---|---|---|
+| D1 | Manter o nome Ticket Foco e o produto como estava no código | Já era a decisão registrada |
+| D2 | Cobrança no Asaas pela API de cobranças (`/v3/payments`) com Pix direto na nossa tela e cartão pela `invoiceUrl` do Asaas | É o caminho mais documentado; nenhum dado de cartão passa por nós. Checkout hospedado fica como alternativa |
+| D3 | Sem chave do Asaas configurada, o sistema usa o gateway **simulado** (botão "Simular pagamento"), e em produção recusa subir sem chave | Permite desenvolver e testar tudo sem credencial |
+| D4 | Pagamento que chega depois do pedido vencer: se ainda houver estoque, o pedido é reativado e os ingressos emitidos; se não houver, o pedido fica marcado "pago sem estoque" para estorno manual pelo admin | Evita estorno automático de dinheiro sem decisão humana |
+| D5 | O CPF do comprador é pedido só na hora de pagar e guardado na conta | Exigência do Asaas; não é pedido em ingresso gratuito |
+| D6 | `walletId` do produtor é cadastrado manualmente pelo admin; criação automática de subconta fica para depois | Criar subconta exige conta-pai PJ e homologação (PENDENCIAS) |
+| D7 | Produtor sem `walletId` não pode vender ingresso pago quando o Asaas estiver ligado (gratuito continua liberado) | Sem split, o dinheiro do produtor ficaria todo na nossa conta |
+| D8 | Liberar ingresso em `PAYMENT_CONFIRMED` ou `PAYMENT_RECEIVED`; `PAYMENT_REFUNDED` e `PAYMENT_CHARGEBACK_REQUESTED` cancelam os ingressos e a comissão | Segue docs/ASAAS.md |
+| D9 | E-mail por SMTP genérico (qualquer provedor), com fila no Postgres e novas tentativas; local usa Mailpit | Não prende a um provedor; o provedor é escolha dos sócios |
+| D10 | Leitor da portaria usa a câmera do celular com a biblioteca `jsQR` (funciona no iPhone e no Android) e aceita digitar o código | `BarcodeDetector` não existe no Safari |
+| D11 | Comissão do promoter em porcentagem sobre o valor dos ingressos depois do desconto, sem a taxa; nasce "pendente" no pagamento e vira "liberada" 7 dias depois do fim do evento; o produtor paga o promoter por fora | Premissa do plano (7.4); o prazo de 7 dias é provisório |
+| D12 | Transferência bloqueada depois do check-in e a partir de 2 horas antes do início do evento (o produtor pode mudar por evento) | Premissa do plano (7.3); 2 h é provisório |
+| D13 | Papéis: administrador (tudo), financeiro (vendas, pedidos, financeiro, só leitura de eventos), portaria (só validar ingressos e ver contagem de entradas) | Premissa P4 |
+| D14 | Textos de Termos e Privacidade são rascunhos marcados "em revisão jurídica" | Dependem de advogado (P2) |
+
+## 1.6 Registro de travas
+
+Nenhuma até agora.
+
+## 1.7 Andamento
+
+| Etapa | Situação |
+|---|---|
+| E1 | Em andamento |
+| E2 | — |
+| E3 | — |
+| E4 | — |
+| E5 | — |
+| E6 | — |
+
+---
+
+# Parte 2 — Plano do produto
+
+
 Versão 1 · 25/11/2026 · Base: questionário de validação entre sócios
 
 Este é o plano de trabalho para construir o Ticket Foco do zero. Ele tem três tipos de conteúdo: o que os sócios já decidiram, o que eu assumi para poder planejar (marcado como **Premissa**) e o que ainda precisa ser decidido.
