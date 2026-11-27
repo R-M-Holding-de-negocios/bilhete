@@ -52,6 +52,9 @@
 	handle {
 		root * /srv
 		# Arquivos com hash no nome podem ficar em cache por muito tempo.
+		# O service worker e a página precisam ser conferidos sempre, senão o celular fica com versão velha.
+		@fresh path /sw.js /index.html /
+		header @fresh Cache-Control "no-cache"
 		@assets path /assets/*
 		header @assets Cache-Control "public, max-age=31536000, immutable"
 		# Rotas do React (ex.: /conta) caem no index.html.

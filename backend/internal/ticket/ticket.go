@@ -168,6 +168,8 @@ type DoorEvent struct {
 	StartsAt  time.Time `json:"starts_at"`
 	Tickets   int       `json:"tickets"`    // ingressos válidos + usados
 	CheckedIn int       `json:"checked_in"` // já entraram
+	// Entradas feitas sem internet que deram problema: o ingresso já tinha entrado ou estava cancelado.
+	OfflineConflicts int `json:"offline_conflicts"`
 }
 
 // DoorEvents lista os eventos do produtor que estão acontecendo ou vão acontecer, com a contagem de entradas.
@@ -176,7 +178,8 @@ func (h *Handler) DoorEvents(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.pool.Query(r.Context(),
 		`SELECT e.id, e.title, e.venue_name, e.starts_at,
 		        count(t.id) FILTER (WHERE t.status IN ('valid', 'used'))::int,
-		        count(t.id) FILTER (WHERE t.status = 'used')::int
+		        count(t.id) FILTER (WHERE t.status = 'used')::int,
+		        (SELECT count(*) FROM offline_checkins oc WHERE oc.event_id = e.id AND oc.result <> 'ok')::int
 		 FROM events e LEFT JOIN tickets t ON t.event_id = e.id
 		 WHERE e.organizer_id = $1 AND e.status = 'published'
 		   AND coalesce(e.ends_at, e.starts_at + interval '6 hours') > now() - interval '12 hours'
@@ -187,7 +190,7 @@ func (h *Handler) DoorEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (DoorEvent, error) {
 		var e DoorEvent
-		return e, row.Scan(&e.ID, &e.Title, &e.VenueName, &e.StartsAt, &e.Tickets, &e.CheckedIn)
+		return e, row.Scan(&e.ID, &e.Title, &e.VenueName, &e.StartsAt, &e.Tickets, &e.CheckedIn, &e.OfflineConflicts)
 	})
 	if err != nil {
 		httpx.Internal(w, "eventos da portaria", err)

@@ -1,3 +1,4 @@
+import type { Manifest, QueuedScan } from "./doorOffline";
 export type User = {
   id: string;
   name: string;
@@ -175,6 +176,7 @@ export type DoorEvent = {
   starts_at: string;
   tickets: number;
   checked_in: number;
+  offline_conflicts: number;
 };
 
 export type CheckinResult = {
@@ -455,6 +457,14 @@ export const api = {
 
   // Portaria
   doorEvents: (org: string) => request<{ events: DoorEvent[] }>("GET", `/organizers/${org}/door/events`),
+  doorManifest: (org: string, eventId: string) =>
+    request<Manifest>("GET", `/organizers/${org}/events/${eventId}/door/manifest`),
+  doorSync: (org: string, eventId: string, device_id: string, scans: QueuedScan[]) =>
+    request<{ results: { id: string; result: "ok" | "duplicate" | "cancelled" | "invalid"; holder_name?: string; description?: string }[] }>(
+      "POST",
+      `/organizers/${org}/events/${eventId}/door/sync`,
+      { device_id, scans },
+    ),
   checkin: (org: string, eventId: string, code: string) =>
     request<{ checkin: CheckinResult }>("POST", `/organizers/${org}/events/${eventId}/checkin`, { code }),
 

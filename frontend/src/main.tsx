@@ -49,6 +49,13 @@ function NotFound() {
   );
 }
 
+// Em produção, o service worker guarda o site para abrir sem internet (portaria).
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>

@@ -95,6 +95,7 @@ Registradas aqui para os sócios revisarem. Todas são fáceis de trocar depois.
 | D22 | O Caddy apaga os cabeçalhos de IP enviados pelo visitante e grava o IP real da conexão | A API limita tentativas por IP; sem isso, o limite podia ser burlado falsificando o cabeçalho |
 | D23 | Prévia de link: o Caddy reconhece os robôs de prévia (WhatsApp, Facebook/Instagram, X, Telegram...) pelo navegador informado e entrega uma página com título, data, local e capa | O site é uma SPA; robôs de prévia não executam JavaScript |
 | D24 | Áreas de produtor, portaria e administração são baixadas só quando abertas | O leitor de QR é pesado; quem só compra baixa ~90 KB (gzip) |
+| D25 | Portaria sem internet: a lista guarda só o resumo SHA-256 (24 caracteres) de cada código e o nome curto do titular; vale a primeira entrada; entrada feita sem internet com o ingresso já usado ou cancelado é registrada e mostrada como aviso, não desfeita | Ninguém consegue montar QR a partir da lista roubada; duplicidade entre portarias offline é inevitável sem rede, então o certo é tornar visível |
 
 ## 1.6 Registro de travas
 
@@ -130,7 +131,7 @@ Na ordem. Os itens marcados (S) dependem dos sócios.
 7. Cadastrar o webhook no Asaas apontando para `https://dominio/api/webhooks/asaas` com o token do `.env`.
 8. Criar a conta de administrador (`make-admin`), aprovar o primeiro produtor e cadastrar o `walletId` dele.
 9. Agendar o backup (`scripts/backup.sh`) e testar uma restauração.
-10. Ensaio geral com um evento real pequeno: compra com Pix de verdade, e-mail recebido, transferência, entrada pela câmera de um Android e de um iPhone, estorno pelo admin.
+10. Ensaio geral com um evento real pequeno: compra com Pix de verdade, e-mail recebido, transferência, entrada pela câmera de um Android e de um iPhone, portaria em modo avião (validar, voltar a rede e conferir o envio), estorno pelo admin.
 11. Colar o link de um evento no WhatsApp e conferir a prévia.
 
 ---

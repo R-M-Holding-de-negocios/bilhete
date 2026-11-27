@@ -194,6 +194,8 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 					r.Use(orgH.RequireRole(organizer.RoleAdmin, organizer.RoleDoor))
 					r.Get("/door/events", ticketH.DoorEvents)
 					r.With(httprate.LimitByIP(240, time.Minute)).Post("/events/{eventID}/checkin", ticketH.Checkin)
+					r.With(httprate.LimitByIP(30, time.Minute)).Get("/events/{eventID}/door/manifest", ticketH.Manifest)
+					r.With(httprate.LimitByIP(60, time.Minute)).Post("/events/{eventID}/door/sync", ticketH.Sync)
 				})
 			})
 		})

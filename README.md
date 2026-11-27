@@ -57,6 +57,7 @@ Com a API rodando. Cada script cria seus dados de teste e apaga no final.
 | `node scripts/e2e/painel.mjs` | Papéis da equipe, vendas por lote, pedidos, planilha, financeiro |
 | `node scripts/e2e/promoter-transferencia.mjs` | Link do promoter, comissão, estorno da comissão, transferência com troca do QR e prazo |
 | `node scripts/e2e/conta-admin.mjs` | Nova senha, troca de senha, exportação LGPD, estorno pelo admin, auditoria, prévia de link |
+| `node scripts/e2e/portaria-offline.mjs` | Portaria sem internet: lista sem códigos, validação no aparelho, envio depois, ingresso que passou em duas portarias |
 | `node scripts/e2e/carga.mjs` | 150 compras simultâneas por 40 ingressos (não pode vender a mais) e tempo de resposta da página do evento |
 
 ## Pagamento
@@ -74,6 +75,18 @@ Sem `ASAAS_API_KEY` no ambiente, a API usa um **pagamento simulado**: a tela do 
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Envio de e-mails. Sem `SMTP_HOST`, os e-mails só aparecem no log |
 
 A cada 5 minutos a API confere no Asaas os pedidos pendentes (caso um webhook se perca), reprocessa webhooks com falha e libera comissões vencidas. Pedido não pago vence em 15 minutos e a cobrança é cancelada no Asaas.
+
+## Portaria sem internet
+
+Ao abrir o leitor de um evento com internet, o celular baixa a lista dos ingressos e a atualiza a cada minuto. A lista não tem os códigos, só um resumo (SHA-256) de cada um e o primeiro nome do titular: quem pegar o celular não consegue gerar um QR válido.
+
+- Com internet, cada leitura é conferida no servidor, como antes.
+- Sem internet, ou se o servidor demorar mais de 3 segundos, a leitura é decidida pela lista salva. A entrada fica numa fila no aparelho e é enviada quando a conexão volta (a cada 10 s e assim que a rede volta). Reenviar não duplica.
+- Com internet ruim, a opção "Usar só a lista salva" evita esperar a cada leitura.
+- Se duas portarias sem internet deixarem passar o mesmo ingresso, ou um ingresso estornado depois do download, o servidor avisa ao receber as entradas. O aviso aparece na tela do leitor e na lista de eventos da portaria.
+- Em produção, o site fica guardado no celular (service worker, `frontend/public/sw.js`): mesmo recarregando a página sem internet, o leitor abre. Para isso, a pessoa da portaria precisa ter aberto o leitor com internet pelo menos uma vez naquele aparelho.
+
+Rotas: `GET /api/organizers/{id}/events/{eventID}/door/manifest` e `POST …/door/sync`.
 
 ## Administrador da plataforma
 
@@ -112,7 +125,7 @@ Atualizações seguintes: `scripts/deploy.sh`.
 | `/produtor/eventos/:id` | Produtor (admin) | Dados do evento, ingressos, lotes, cupons, publicação |
 | `/produtor/eventos/:id/vendas` | Produtor (admin, financeiro) | Vendas por lote e por dia, pedidos, planilha |
 | `/produtor/financeiro`, `/produtor/promoters`, `/produtor/equipe` | Produtor | Resumo financeiro, promoters, equipe e papéis |
-| `/portaria` | Produtor (admin, portaria) | Leitor de QR Code pela câmera ou código digitado |
+| `/portaria` | Produtor (admin, portaria) | Leitor de QR Code pela câmera ou código digitado; funciona sem internet (ver abaixo) |
 | `/admin` | Administrador | Produtores, eventos, pedidos e estornos, pessoas, auditoria, operação |
 | `/termos`, `/privacidade` | Público | Rascunhos em revisão jurídica |
 
