@@ -9,7 +9,7 @@ Plataforma de venda e gestão de ingressos. O plano completo está em [PLANO.md]
 | `backend/` | API em Go (`cmd/api` é o ponto de entrada; `internal/` tem os módulos) |
 | `backend/internal/db/migrations/` | Migrações do banco, aplicadas sozinhas quando a API sobe |
 | `frontend/` | Site em React + TypeScript + Tailwind |
-| `scripts/` | Backup e deploy na VPS |
+| `scripts/` | Backup e deploy na VPS; `scripts/e2e/` tem os testes de ponta a ponta |
 
 ## Rodar no computador
 
@@ -43,23 +43,41 @@ Rodar os testes do backend:
 docker compose exec api go test ./...
 ```
 
-Rodar o teste de ponta a ponta da compra (disputa de estoque, cupom, vencimento, gratuito). Ele cria dados de teste e apaga no final; espere um minuto entre duas execuções por causa do limite de cadastros:
+E-mails enviados no computador (ingressos, transferências, nova senha) não saem de verdade: ficam no Mailpit, em http://localhost:8025.
 
-```powershell
-node scripts/teste-compra.mjs
-```
+### Testes de ponta a ponta
 
-## Compra (estado atual)
+Com a API rodando. Cada script cria seus dados de teste e apaga no final.
 
-O pedido reserva o estoque por 15 minutos. Sem pagamento, ele vence sozinho e os ingressos voltam para o lote. Pedido gratuito sai pago na hora.
+| Script | O que testa |
+|---|---|
+| `node scripts/teste-compra.mjs` | Disputa de estoque, cupom, vencimento da reserva, ingresso gratuito |
+| `node scripts/e2e/pagamento.mjs` | Pix e cartão (gateway simulado), webhook com token, aviso repetido, pagamento atrasado, estorno, conciliação |
+| `node scripts/e2e/ingresso.mjs` | QR Code, e-mail com os ingressos, portaria (entrada, repetida, outro evento, cancelado) |
+| `node scripts/e2e/painel.mjs` | Papéis da equipe, vendas por lote, pedidos, planilha, financeiro |
+| `node scripts/e2e/promoter-transferencia.mjs` | Link do promoter, comissão, estorno da comissão, transferência com troca do QR e prazo |
+| `node scripts/e2e/conta-admin.mjs` | Nova senha, troca de senha, exportação LGPD, estorno pelo admin, auditoria, prévia de link |
+| `node scripts/e2e/carga.mjs` | 150 compras simultâneas por 40 ingressos (não pode vender a mais) e tempo de resposta da página do evento |
 
-O pagamento real (Pix e cartão pelo Asaas) ainda não está ligado. Fora de produção, a tela do pedido mostra o botão "Simular pagamento", que confirma o pedido e emite os ingressos. O que a documentação do Asaas diz está em [docs/ASAAS.md](docs/ASAAS.md).
+## Pagamento
 
-A taxa de serviço vem de `PLATFORM_FEE_BPS` (1000 = 10%) e é um valor provisório.
+O pagamento é feito pelo Asaas: Pix com QR Code na nossa tela e cartão na página segura do Asaas. A parte do produtor vai direto para a conta Asaas dele (split pelo `walletId`, cadastrado pelo admin). O que a documentação do Asaas diz está em [docs/ASAAS.md](docs/ASAAS.md).
+
+Sem `ASAAS_API_KEY` no ambiente, a API usa um **pagamento simulado**: a tela do pedido mostra "Simular pagamento". Em produção (`APP_ENV=prod`) a API não sobe sem a chave.
+
+| Variável | Para quê |
+|---|---|
+| `ASAAS_API_KEY` | Chave da API (sandbox começa com `$aact_hmlg_`) |
+| `ASAAS_BASE_URL` | `https://api-sandbox.asaas.com/v3` ou `https://api.asaas.com/v3` |
+| `ASAAS_WEBHOOK_TOKEN` | Token que o Asaas envia no webhook (`/api/webhooks/asaas`), mínimo 16 caracteres |
+| `PLATFORM_FEE_BPS` | Taxa de serviço (1000 = 10%, provisório) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Envio de e-mails. Sem `SMTP_HOST`, os e-mails só aparecem no log |
+
+A cada 5 minutos a API confere no Asaas os pedidos pendentes (caso um webhook se perca), reprocessa webhooks com falha e libera comissões vencidas. Pedido não pago vence em 15 minutos e a cobrança é cancelada no Asaas.
 
 ## Administrador da plataforma
 
-O painel em `/admin` (aprovar produtores, suspender eventos) só aparece para contas marcadas como administrador. Para marcar uma conta já cadastrada:
+O painel em `/admin` (produtores, eventos, pedidos e estornos, auditoria) só aparece para contas marcadas como administrador. Para marcar uma conta já cadastrada:
 
 ```powershell
 docker compose exec api go run ./cmd/api make-admin email@da-conta.com
@@ -74,6 +92,7 @@ Para retirar o acesso, troque `make-admin` por `remove-admin`. Em produção o c
 3. Copiar `.env.example` para `.env` e preencher (senha forte no banco, `APP_ENV=prod`, `APP_ORIGIN=https://seu-dominio`, `SITE_ADDRESS=seu-dominio`).
 4. `docker compose -f docker-compose.prod.yml up -d --build`
 5. Agendar `scripts/backup.sh` no cron (instruções no próprio arquivo).
+6. Seguir o checklist de lançamento em [PLANO.md](PLANO.md) (seção 1.8).
 
 Atualizações seguintes: `scripts/deploy.sh`.
 
@@ -82,13 +101,20 @@ Atualizações seguintes: `scripts/deploy.sh`.
 | Endereço | Quem usa | O que faz |
 |---|---|---|
 | `/` | Público | Vitrine com os próximos eventos |
-| `/e/:slug` | Público | Página do evento com ingressos e lotes |
-| `/cadastro`, `/entrar` | Comprador | Conta |
-| `/conta` | Comprador | Meus ingressos e meus pedidos |
-| `/pedidos/:id` | Comprador | Pedido: reserva, pagamento, ingressos |
-| `/produtor` | Produtor | Pedido de cadastro, situação e lista de eventos |
-| `/produtor/eventos/:id` | Produtor | Dados do evento, tipos de ingresso, lotes e publicação |
-| `/admin` | Administrador | Aprovar/recusar/suspender produtores e suspender eventos |
+| `/e/:slug` | Público | Página do evento com ingressos e lotes (`?p=codigo` registra o promoter) |
+| `/cadastro`, `/entrar`, `/esqueci-senha` | Comprador | Conta e nova senha |
+| `/conta` | Comprador | Meus ingressos, meus pedidos e ingressos recebidos para aceitar |
+| `/conta/dados` | Comprador | Trocar senha e baixar os dados pessoais (LGPD) |
+| `/pedidos/:id` | Comprador | Pedido: reserva, Pix/cartão, ingressos com QR Code |
+| `/ingressos/:id` | Comprador | Um ingresso: QR Code e transferência |
+| `/promoter` | Promoter | Links, vendas e comissões |
+| `/produtor` | Produtor | Cadastro, situação e eventos |
+| `/produtor/eventos/:id` | Produtor (admin) | Dados do evento, ingressos, lotes, cupons, publicação |
+| `/produtor/eventos/:id/vendas` | Produtor (admin, financeiro) | Vendas por lote e por dia, pedidos, planilha |
+| `/produtor/financeiro`, `/produtor/promoters`, `/produtor/equipe` | Produtor | Resumo financeiro, promoters, equipe e papéis |
+| `/portaria` | Produtor (admin, portaria) | Leitor de QR Code pela câmera ou código digitado |
+| `/admin` | Administrador | Produtores, eventos, pedidos e estornos, pessoas, auditoria, operação |
+| `/termos`, `/privacidade` | Público | Rascunhos em revisão jurídica |
 
 ## API
 
@@ -96,12 +122,15 @@ Todas as rotas estão em `backend/internal/server/server.go`.
 
 | Grupo | Rotas | Acesso |
 |---|---|---|
-| Conta | `/api/auth/register`, `login`, `logout`, `me` | Aberto / logado |
-| Vitrine | `GET /api/events`, `GET /api/events/{slug}` | Aberto |
-| Compra | `POST /api/quote`, `/api/orders…`, `GET /api/tickets` | Aberto (preço) / logado |
+| Conta | `/api/auth/register`, `login`, `logout`, `me`, `forgot-password`, `reset-password`, `change-password`, `my-data` | Aberto / logado |
+| Vitrine | `GET /api/events`, `GET /api/events/{slug}`, `GET /api/og/e/{slug}` (prévia de link) | Aberto |
+| Compra | `POST /api/quote`, `/api/orders…` (inclui `/{id}/pay`), `GET /api/tickets` | Aberto (preço) / logado |
+| Ingresso | `GET /api/tickets/{id}`, `POST /api/tickets/{id}/transfer`, `/api/transfers…` | Logado |
+| Promoter | `GET /api/promoter` | Logado |
+| Pagamento | `POST /api/webhooks/asaas` | Token do Asaas |
 | Produtor | `POST /api/organizers/`, `GET /api/organizers/mine` | Logado |
-| Eventos do produtor | `/api/organizers/{id}/events…`, `ticket-types…`, `lots…`, `uploads` | Administrador de produtor aprovado |
-| Administração | `/api/admin/organizers…`, `/api/admin/events…` | Administrador da plataforma |
-| Saúde | `GET /api/health` | Aberto |
+| Painel do produtor | `/api/organizers/{id}/events…`, `ticket-types…`, `lots…`, `coupons…`, `promoters…`, `members…`, `sales`, `orders`, `orders.csv`, `finance`, `checkin` | Por papel: administrador, financeiro, portaria |
+| Administração | `/api/admin/organizers…`, `events…`, `orders…`, `users`, `audit`, `health`, `jobs…` | Administrador da plataforma |
+| Saúde | `GET /api/health`, `GET /api/config` | Aberto |
 
 Erros seguem o formato `{"error": {"code": "...", "message": "..."}}`.

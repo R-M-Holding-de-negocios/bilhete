@@ -29,6 +29,12 @@ services:
       ASAAS_API_KEY: ${ASAAS_API_KEY:?defina ASAAS_API_KEY no .env}
       ASAAS_BASE_URL: ${ASAAS_BASE_URL:-https://api.asaas.com/v3}
       ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN:?defina ASAAS_WEBHOOK_TOKEN no .env}
+      # Sem SMTP_HOST a API sobe, mas os ingressos não chegam por e-mail (só aparecem no log).
+      SMTP_HOST: ${SMTP_HOST:?defina SMTP_HOST no .env}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-Ticket Foco <ingressos@ticketfoco.com>}
     volumes:
       - uploads:/data/uploads
     depends_on:

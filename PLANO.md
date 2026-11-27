@@ -85,21 +85,53 @@ Registradas aqui para os sócios revisarem. Todas são fáceis de trocar depois.
 | D12 | Transferência bloqueada depois do check-in e a partir de 2 horas antes do início do evento (o produtor pode mudar por evento) | Premissa do plano (7.3); 2 h é provisório |
 | D13 | Papéis: administrador (tudo), financeiro (vendas, pedidos, financeiro, só leitura de eventos), portaria (só validar ingressos e ver contagem de entradas) | Premissa P4 |
 | D14 | Textos de Termos e Privacidade são rascunhos marcados "em revisão jurídica" | Dependem de advogado (P2) |
+| D15 | A tarifa do Asaas sai da parte da plataforma: o produtor recebe no split o valor fixo combinado, e a taxa de serviço cobre a tarifa | O produtor vê um número previsível; a margem real depende da proposta do Asaas (N1) |
+| D16 | O promoter é identificado pelo e-mail: quem entra com o e-mail cadastrado pelo produtor vê o painel. O link `?p=codigo` fica guardado no navegador por 7 dias para aquele evento; vale a última indicação | Não exige cadastro separado de promoter; 7 dias é prazo comum de atribuição |
+| D17 | A comissão fica com a porcentagem do momento da venda; mudar a porcentagem vale só para vendas novas; link desativado deixa de atribuir vendas | Evita alterar retroativamente o que o promoter já viu |
+| D18 | Transferência pode ser oferecida a um e-mail que ainda não tem conta; a pessoa cria a conta com aquele e-mail e aceita. No aceite o QR muda | Simplifica para quem recebe; o QR novo impede que o print antigo entre |
+| D19 | Estorno é feito pelo admin, com motivo obrigatório registrado na auditoria; não há cancelamento pelo próprio comprador nesta versão | Dinheiro só volta com decisão humana (mesmo raciocínio de D4) |
+| D20 | "Esqueci a senha": link de uso único válido por 1 hora, no máximo 3 pedidos por hora por conta, resposta igual exista ou não a conta; trocar a senha encerra as outras sessões | Padrão de mercado; não revela quem tem conta |
+| D21 | Exclusão de conta é feita pelo suporte (e-mail), não por botão; a exportação de dados (LGPD) é automática | Dados de compra precisam ser mantidos por lei; a exclusão exige análise caso a caso |
+| D22 | O Caddy apaga os cabeçalhos de IP enviados pelo visitante e grava o IP real da conexão | A API limita tentativas por IP; sem isso, o limite podia ser burlado falsificando o cabeçalho |
+| D23 | Prévia de link: o Caddy reconhece os robôs de prévia (WhatsApp, Facebook/Instagram, X, Telegram...) pelo navegador informado e entrega uma página com título, data, local e capa | O site é uma SPA; robôs de prévia não executam JavaScript |
+| D24 | Áreas de produtor, portaria e administração são baixadas só quando abertas | O leitor de QR é pesado; quem só compra baixa ~90 KB (gzip) |
 
 ## 1.6 Registro de travas
 
-Nenhuma até agora.
+Nenhuma etapa travou. Limitações conhecidas:
+
+- O Asaas só foi testado contra um servidor falso (`payments/asaas_test.go`); falta a chave do sandbox (PENDENCIAS C1).
+- A configuração de produção do Caddy (cabeçalhos, IP real, prévia de link) foi validada com `caddy validate`, mas não rodou num servidor real, porque não há domínio nem VPS (C4).
+- O leitor de QR pela câmera foi testado pelo código e pelos testes da API; o teste com celular de verdade fica para o ensaio do item 1.8.
 
 ## 1.7 Andamento
 
 | Etapa | Situação |
 |---|---|
-| E1 | Em andamento |
-| E2 | — |
-| E3 | — |
-| E4 | — |
-| E5 | — |
-| E6 | — |
+| E1 | Pronta (commit 43a8c5f) — `scripts/e2e/pagamento.mjs` |
+| E2 | Pronta (16ebb1d) — `scripts/e2e/ingresso.mjs` |
+| E3 | Pronta (7e36170) — `scripts/e2e/painel.mjs` |
+| E4 | Pronta (1edc6e1) — `scripts/e2e/promoter-transferencia.mjs` |
+| E5 | Pronta (8860af6) — `scripts/e2e/conta-admin.mjs`, `scripts/e2e/carga.mjs` |
+| E6 | Pronta — README, este plano e PENDENCIAS atualizados |
+
+Critério de pronto (1.4): itens 1 a 8 cobertos pelos testes de ponta a ponta. Teste de carga local: 150 compras simultâneas por 40 ingressos venderam exatamente 40, sem erro; a página do evento respondeu a ~2.300 acessos por segundo (p95 de 21 ms).
+
+## 1.8 Checklist de lançamento
+
+Na ordem. Os itens marcados (S) dependem dos sócios.
+
+1. (S) Conta Asaas: sandbox (C1), depois conta PJ (C2) e respostas comerciais (N5).
+2. Rodar `scripts/e2e/pagamento.mjs` contra o sandbox (`ASAAS_API_KEY` de sandbox no `.env`) e pagar um Pix e um cartão de teste pela tela.
+3. (S) Domínio (C4) e provedor de e-mail com SPF/DKIM configurados (C3).
+4. (S) Taxa definitiva (N1), prazos (N3, N4), canal de atendimento (N7).
+5. (S) Termos e Privacidade revisados por advogado (N6, N8); trocar `DRAFT` para `false` em `frontend/src/pages/Legal.tsx`.
+6. Subir na VPS (README, "Publicar na VPS"); conferir `https://dominio/api/health` e os cabeçalhos (`curl -I`).
+7. Cadastrar o webhook no Asaas apontando para `https://dominio/api/webhooks/asaas` com o token do `.env`.
+8. Criar a conta de administrador (`make-admin`), aprovar o primeiro produtor e cadastrar o `walletId` dele.
+9. Agendar o backup (`scripts/backup.sh`) e testar uma restauração.
+10. Ensaio geral com um evento real pequeno: compra com Pix de verdade, e-mail recebido, transferência, entrada pela câmera de um Android e de um iPhone, estorno pelo admin.
+11. Colar o link de um evento no WhatsApp e conferir a prévia.
 
 ---
 

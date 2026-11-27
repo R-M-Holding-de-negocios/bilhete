@@ -57,3 +57,15 @@ As pendências de negócio P1 a P7 da Parte 2 do PLANO.md continuam abertas; as 
 ### N7. Canal de atendimento
 **Contexto:** as páginas citam um e-mail de contato provisório (`contato@ticketfoco.com`).
 **Sugestão:** informar o e-mail e/ou WhatsApp de atendimento; troca em `frontend/src/lib/site.ts`.
+
+### N8. Direito de arrependimento (7 dias) em ingressos
+**Contexto:** o rascunho dos Termos diz que compras pela internet podem ser canceladas em até 7 dias (CDC, art. 49), desde que antes do evento. Há discussão jurídica sobre se isso vale para ingressos e se a taxa de serviço é devolvida. Hoje o cancelamento é pedido por e-mail e o admin estorna (D19); não há botão para o comprador.
+**Sugestão:** o advogado define a regra junto com N6. Se valer o arrependimento, dá para adicionar um botão "Cancelar compra" que chama o mesmo estorno.
+
+### N9. Exclusão de conta (LGPD)
+**Contexto:** a exportação de dados é automática (Meus dados → Baixar meus dados). A exclusão é pedida por e-mail ao suporte (D21), porque dados de compras precisam ser guardados pelo prazo legal.
+**Sugestão:** definir com o advogado o prazo de guarda e o que é anonimizado; depois disso, a exclusão pode virar um botão que anonimiza nome, e-mail e CPF.
+
+### N10. Regras do promoter
+**Contexto:** provisório: a indicação vale 7 dias no navegador e vale a última (D16); o produtor paga a comissão por fora (D11).
+**Sugestão:** confirmar. Se o Ticket Foco for pagar o promoter diretamente, isso entra no split do Asaas e precisa de cadastro do promoter na conta-pai (C2).
