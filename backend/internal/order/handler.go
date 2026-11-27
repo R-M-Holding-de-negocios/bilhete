@@ -4,6 +4,7 @@ package order
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -56,10 +57,12 @@ type cartRequest struct {
 		Quantity int    `json:"quantity"`
 	} `json:"items"`
 	CouponCode string `json:"coupon_code"`
+	// Código do promoter que trouxe o comprador (link ?p=codigo). Opcional; código inválido é ignorado.
+	PromoterCode string `json:"promoter_code"`
 }
 
 // readCart lê e valida o carrinho. Em caso de erro, já responde e devolve false.
-func readCart(w http.ResponseWriter, r *http.Request) (eventID string, items []ItemInput, coupon string, ok bool) {
+func readCart(w http.ResponseWriter, r *http.Request) (eventID string, items []ItemInput, coupon, promoter string, ok bool) {
 	var req cartRequest
 	if err := httpx.Decode(w, r, &req); err != nil {
 		httpx.Error(w, http.StatusBadRequest, "invalid_body", "Dados enviados em formato inválido.")
@@ -92,12 +95,15 @@ func readCart(w http.ResponseWriter, r *http.Request) (eventID string, items []I
 		httpx.Invalid(w, "coupon_invalid", "Cupom inválido ou esgotado.")
 		return
 	}
-	return req.EventID, items, req.CouponCode, true
+	if len(req.PromoterCode) > 30 {
+		req.PromoterCode = ""
+	}
+	return req.EventID, items, req.CouponCode, strings.ToLower(strings.TrimSpace(req.PromoterCode)), true
 }
 
 // Quote calcula o preço do carrinho sem reservar nada. Não exige login.
 func (h *Handler) Quote(w http.ResponseWriter, r *http.Request) {
-	eventID, items, coupon, ok := readCart(w, r)
+	eventID, items, coupon, _, ok := readCart(w, r)
 	if !ok {
 		return
 	}
@@ -112,11 +118,11 @@ func (h *Handler) Quote(w http.ResponseWriter, r *http.Request) {
 // Create reserva os ingressos e cria o pedido.
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	user, _ := auth.UserFromContext(r.Context())
-	eventID, items, coupon, ok := readCart(w, r)
+	eventID, items, coupon, promoter, ok := readCart(w, r)
 	if !ok {
 		return
 	}
-	orderID, err := h.store.Create(r.Context(), user.ID, eventID, items, coupon)
+	orderID, err := h.store.Create(r.Context(), user.ID, eventID, items, coupon, promoter)
 	if err != nil {
 		h.fail(w, "criar pedido", err)
 		return

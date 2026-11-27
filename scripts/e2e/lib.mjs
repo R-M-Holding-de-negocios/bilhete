@@ -162,12 +162,12 @@ export function fail(e) {
 }
 
 /** Busca os e-mails recebidos pelo Mailpit (ambiente local) para um destinatário. */
-export async function inbox(to, { wait = 15000 } = {}) {
+export async function inbox(to, { wait = 15000, subject = "" } = {}) {
   const until = Date.now() + wait;
   for (;;) {
     const r = await fetch(`http://localhost:8025/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
     const list = (await r.json()).messages ?? [];
-    if (list.length > 0 || Date.now() > until) {
+    if (list.some((m) => m.Subject.startsWith(subject)) || Date.now() > until) {
       return Promise.all(list.map(async (m) => (await fetch(`http://localhost:8025/api/v1/message/${m.ID}`)).json()));
     }
     await sleep(1000);

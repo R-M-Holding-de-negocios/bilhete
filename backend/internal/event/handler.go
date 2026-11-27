@@ -65,6 +65,8 @@ type eventRequest struct {
 	EndsAt      *time.Time `json:"ends_at"`
 	CoverImage  string     `json:"cover_image"`
 	FeePayer    string     `json:"fee_payer"`
+	// Opcional: padrão de 2 horas.
+	TransferCutoffMinutes *int `json:"transfer_cutoff_minutes"`
 }
 
 var (
@@ -90,6 +92,11 @@ func readEvent(w http.ResponseWriter, r *http.Request) (EventInput, bool) {
 		EndsAt:      req.EndsAt,
 		CoverImage:  req.CoverImage,
 		FeePayer:    req.FeePayer,
+
+		TransferCutoffMinutes: 120,
+	}
+	if req.TransferCutoffMinutes != nil {
+		in.TransferCutoffMinutes = *req.TransferCutoffMinutes
 	}
 	var code, msg string
 	switch {
@@ -113,6 +120,8 @@ func readEvent(w http.ResponseWriter, r *http.Request) (EventInput, bool) {
 		code, msg = "invalid_cover", "Envie a imagem de capa novamente."
 	case in.FeePayer != "buyer" && in.FeePayer != "organizer":
 		code, msg = "invalid_fee_payer", "Escolha quem paga a taxa de serviço."
+	case in.TransferCutoffMinutes < 0 || in.TransferCutoffMinutes > 10080:
+		code, msg = "invalid_transfer_cutoff", "Escolha até quando os ingressos podem ser transferidos."
 	default:
 		return in, true
 	}

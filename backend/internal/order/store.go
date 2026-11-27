@@ -224,7 +224,7 @@ func (s *Store) Quote(ctx context.Context, eventID string, items []ItemInput, co
 }
 
 // Create reserva o estoque e cria o pedido. Pedido de valor zero já sai pago, com os ingressos emitidos.
-func (s *Store) Create(ctx context.Context, userID, eventID string, items []ItemInput, coupon string) (string, error) {
+func (s *Store) Create(ctx context.Context, userID, eventID string, items []ItemInput, coupon, promoterCode string) (string, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return "", err
@@ -250,10 +250,12 @@ func (s *Store) Create(ctx context.Context, userID, eventID string, items []Item
 	var orderID string
 	if err := tx.QueryRow(ctx,
 		`INSERT INTO orders (user_id, event_id, subtotal_cents, discount_cents, fee_cents, total_cents,
-		                     fee_payer, coupon_id, expires_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+		                     fee_payer, coupon_id, expires_at, promoter_id)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+		         (SELECT id FROM promoters WHERE event_id = $2 AND code = $10 AND active AND $10 <> ''))
+		 RETURNING id`,
 		userID, eventID, quote.SubtotalCents, quote.DiscountCents, quote.FeeCents, quote.TotalCents,
-		quote.FeePayer, quote.couponID, time.Now().Add(ReservationTime)).Scan(&orderID); err != nil {
+		quote.FeePayer, quote.couponID, time.Now().Add(ReservationTime), promoterCode).Scan(&orderID); err != nil {
 		return "", err
 	}
 	for _, it := range quote.Items {
@@ -312,14 +314,11 @@ func markPaid(ctx context.Context, tx pgx.Tx, orderID string) (bool, error) {
 	if err := jobs.Enqueue(ctx, tx, JobOrderPaidEmail, map[string]string{"order_id": orderID}); err != nil {
 		return false, err
 	}
-	return true, afterPaid(ctx, tx, orderID)
+	return true, createCommission(ctx, tx, orderID)
 }
 
 // JobOrderPaidEmail é o tipo da tarefa de envio dos ingressos (tratada no pacote ticket).
 const JobOrderPaidEmail = "order_paid_email"
-
-// afterPaid é o ponto para outros módulos reagirem ao pagamento dentro da mesma transação.
-var afterPaid = func(ctx context.Context, tx pgx.Tx, orderID string) error { return nil }
 
 // release devolve ao lote e ao cupom o que um pedido tinha reservado.
 func release(ctx context.Context, tx pgx.Tx, orderID string) error {
@@ -482,4 +481,29 @@ func (s *Store) TicketsByUser(ctx context.Context, userID string) ([]UserTicket,
 		list = append(list, t)
 	}
 	return list, rows.Err()
+}
+
+// CommissionHold é quanto tempo depois do fim do evento a comissão fica "pendente" antes de ser liberada.
+// Provisório (PENDENCIAS.md, N3).
+const CommissionHold = 7 * 24 * time.Hour
+
+// createCommission registra a comissão do promoter quando o pedido é pago.
+// Base: valor dos ingressos depois do desconto, sem a taxa de serviço.
+func createCommission(ctx context.Context, tx pgx.Tx, orderID string) error {
+	_, err := tx.Exec(ctx,
+		`INSERT INTO commissions (order_id, promoter_id, base_cents, commission_bps, amount_cents, release_at)
+		 SELECT o.id, p.id, o.subtotal_cents - o.discount_cents, p.commission_bps,
+		        (o.subtotal_cents - o.discount_cents) * p.commission_bps / 10000,
+		        coalesce(e.ends_at, e.starts_at + interval '6 hours') + $2::interval
+		 FROM orders o JOIN promoters p ON p.id = o.promoter_id JOIN events e ON e.id = o.event_id
+		 WHERE o.id = $1
+		 ON CONFLICT (order_id) DO NOTHING`, orderID, fmt.Sprintf("%d hours", int(CommissionHold.Hours())))
+	return err
+}
+
+// ReleaseCommissions libera as comissões cujo prazo de estorno passou.
+func (s *Store) ReleaseCommissions(ctx context.Context) (int64, error) {
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE commissions SET status = 'released', updated_at = now() WHERE status = 'pending' AND release_at <= now()`)
+	return tag.RowsAffected(), err
 }

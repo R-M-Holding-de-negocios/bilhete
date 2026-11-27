@@ -14,6 +14,27 @@ const lotLabel: Record<Exclude<PublicLot["state"], "on_sale">, { tone: "amber" |
   sold_out: { tone: "red", text: "Esgotado" },
 };
 
+// Promoter que trouxe a pessoa (link ?p=codigo). Vale por 7 dias para aquele evento.
+const PROMOTER_TTL = 7 * 24 * 3600 * 1000;
+
+export function rememberPromoter(eventId: string, code: string) {
+  try {
+    localStorage.setItem(`promoter:${eventId}`, JSON.stringify({ code, at: Date.now() }));
+  } catch {
+    /* armazenamento indisponível: segue sem promoter */
+  }
+}
+
+function promoterFor(eventId: string): string {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`promoter:${eventId}`) ?? "null") as { code: string; at: number } | null;
+    if (saved && Date.now() - saved.at < PROMOTER_TTL) return saved.code;
+  } catch {
+    /* valor inválido */
+  }
+  return "";
+}
+
 type Saved = { qty: Record<string, number>; coupon: string };
 
 // A seleção sobrevive à ida até a tela de login.
@@ -101,7 +122,7 @@ export function Cart({ event, types }: { event: EventItem; types: PublicTicketTy
     setError(null);
     setBusy(true);
     try {
-      const { order } = await api.createOrder(event.id, items, appliedCoupon);
+      const { order } = await api.createOrder(event.id, items, appliedCoupon, promoterFor(event.id));
       sessionStorage.removeItem(storageKey);
       navigate(`/pedidos/${order.id}`);
     } catch (e) {

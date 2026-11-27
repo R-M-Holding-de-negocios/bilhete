@@ -61,6 +61,7 @@ export type EventItem = {
   ends_at: string | null;
   cover_image: string;
   fee_payer: "buyer" | "organizer";
+  transfer_cutoff_minutes: number;
   status: EventStatus;
   organizer_name?: string;
   min_price_cents?: number | null;
@@ -81,6 +82,7 @@ export type EventInput = Pick<
   | "ends_at"
   | "cover_image"
   | "fee_payer"
+  | "transfer_cutoff_minutes"
 >;
 
 export type PublicLot = {
@@ -236,6 +238,73 @@ export type Finance = {
 
 export type Member = { user_id: string; name: string; email: string; role: Role; created_at: string };
 
+export type TicketView = {
+  id: string;
+  code: string;
+  status: Ticket["status"];
+  description: string;
+  used_at: string | null;
+  event_id: string;
+  event_slug: string;
+  event_title: string;
+  venue_name: string;
+  address: string;
+  city: string;
+  starts_at: string;
+  transfer_until: string;
+  pending_transfer_to: string | null;
+};
+
+export type Transfer = {
+  id: string;
+  ticket_id: string;
+  direction: "in" | "out";
+  other_name: string;
+  other_email: string;
+  event_title: string;
+  event_starts_at: string;
+  description: string;
+  created_at: string;
+};
+
+export type PromoterStats = {
+  paid_orders: number;
+  tickets: number;
+  sales_cents: number;
+  pending_cents: number;
+  released_cents: number;
+  cancelled_orders: number;
+};
+
+export type Promoter = {
+  id: string;
+  event_id: string;
+  event_title: string;
+  event_slug: string;
+  event_starts_at: string;
+  name: string;
+  email: string;
+  code: string;
+  commission_bps: number;
+  active: boolean;
+  link: string;
+  organizer_name?: string;
+  stats: PromoterStats;
+};
+
+export type PromoterInput = { name: string; email: string; code: string; commission_bps: number; active?: boolean };
+
+export type PromoterSale = {
+  created_at: string;
+  event_title: string;
+  tickets: number;
+  base_cents: number;
+  amount_cents: number;
+  status: "pending" | "released" | "cancelled";
+  release_at: string;
+  buyer: string;
+};
+
 export type SiteConfig = { payment_gateway: "asaas" | "fake"; requires_wallet: boolean; fee_bps: number };
 
 export class ApiError extends Error {
@@ -299,8 +368,8 @@ export const api = {
   // Compra
   quote: (event_id: string, items: CartItem[], coupon_code: string) =>
     request<{ quote: Quote }>("POST", "/quote", { event_id, items, coupon_code }),
-  createOrder: (event_id: string, items: CartItem[], coupon_code: string) =>
-    request<{ order: Order }>("POST", "/orders/", { event_id, items, coupon_code }),
+  createOrder: (event_id: string, items: CartItem[], coupon_code: string, promoter_code: string) =>
+    request<{ order: Order }>("POST", "/orders/", { event_id, items, coupon_code, promoter_code }),
   orders: () => request<{ orders: Order[] }>("GET", "/orders/"),
   order: (id: string) => request<{ order: Order }>("GET", `/orders/${id}`),
   cancelOrder: (id: string) => request<{ order: Order }>("POST", `/orders/${id}/cancel`),
@@ -362,6 +431,22 @@ export const api = {
   updateMember: (org: string, userId: string, role: Role) =>
     request<void>("PUT", `/organizers/${org}/members/${userId}`, { role }),
   removeMember: (org: string, userId: string) => request<void>("DELETE", `/organizers/${org}/members/${userId}`),
+
+  // Ingresso e transferência
+  ticket: (id: string) => request<{ ticket: TicketView }>("GET", `/tickets/${id}`),
+  offerTransfer: (ticketId: string, email: string) =>
+    request<{ transfers: Transfer[] }>("POST", `/tickets/${ticketId}/transfer`, { email }),
+  transfers: () => request<{ transfers: Transfer[] }>("GET", "/transfers/"),
+  acceptTransfer: (id: string) => request<{ ticket_id: string }>("POST", `/transfers/${id}/accept`),
+  cancelTransfer: (id: string) => request<{ transfers: Transfer[] }>("POST", `/transfers/${id}/cancel`),
+
+  // Promoters
+  promoters: (org: string) => request<{ promoters: Promoter[] }>("GET", `/organizers/${org}/promoters`),
+  createPromoter: (org: string, eventId: string, input: PromoterInput) =>
+    request<{ promoter: Promoter }>("POST", `/organizers/${org}/events/${eventId}/promoters`, input),
+  updatePromoter: (org: string, id: string, input: PromoterInput) =>
+    request<{ promoter: Promoter }>("PUT", `/organizers/${org}/promoters/${id}`, input),
+  myPromoter: () => request<{ promoters: Promoter[]; sales: PromoterSale[] }>("GET", "/promoter"),
 
   // Portaria
   doorEvents: (org: string) => request<{ events: DoorEvent[] }>("GET", `/organizers/${org}/door/events`),

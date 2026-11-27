@@ -319,6 +319,9 @@ function Tickets({ order }: { order: Order }) {
               <>
                 <QrCode value={t.code} size={200} label={`QR Code do ingresso ${i + 1}`} />
                 <p className="font-mono text-xs break-all text-zinc-500">{t.code}</p>
+                <Link to={`/ingressos/${t.id}`} className="text-sm font-medium text-brand-600 hover:underline">
+                  Transferir para outra pessoa
+                </Link>
               </>
             ) : null}
           </li>

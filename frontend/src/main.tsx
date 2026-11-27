@@ -1,22 +1,30 @@
-import { StrictMode, type ReactNode } from "react";
+import { lazy, StrictMode, Suspense, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { Layout } from "./components/Layout";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { Account } from "./pages/Account";
-import { Admin } from "./pages/admin/Admin";
 import { EventPage } from "./pages/EventPage";
-import { EventEditor } from "./pages/producer/EventEditor";
-import { ProducerHome } from "./pages/producer/ProducerHome";
-import { EventSales } from "./pages/producer/EventSales";
-import { Finance } from "./pages/producer/Finance";
-import { Team } from "./pages/producer/Team";
+import { PromoterPanel } from "./pages/PromoterPanel";
+import { TicketPage } from "./pages/TicketPage";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
 import { OrderPage } from "./pages/OrderPage";
 import { Register } from "./pages/Register";
-import { DoorHome, DoorScanner } from "./pages/door/Door";
 import "./index.css";
+
+// Áreas de produtor, portaria e administração carregam à parte: quem só compra não baixa esse código.
+const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
+const Admin = named(() => import("./pages/admin/Admin"), "Admin");
+const EventEditor = named(() => import("./pages/producer/EventEditor"), "EventEditor");
+const ProducerHome = named(() => import("./pages/producer/ProducerHome"), "ProducerHome");
+const EventSales = named(() => import("./pages/producer/EventSales"), "EventSales");
+const Finance = named(() => import("./pages/producer/Finance"), "Finance");
+const Team = named(() => import("./pages/producer/Team"), "Team");
+const Promoters = named(() => import("./pages/producer/Promoters"), "Promoters");
+const DoorHome = named(() => import("./pages/door/Door"), "DoorHome");
+const DoorScanner = named(() => import("./pages/door/Door"), "DoorScanner");
 
 // Só mostra a página para quem está logado; os demais vão para o login e voltam depois.
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -24,7 +32,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   const location = useLocation();
   if (loading) return <p className="px-4 py-12 text-center text-zinc-500">Carregando…</p>;
   if (!user) return <Navigate to="/entrar" replace state={{ from: location.pathname }} />;
-  return children;
+  return <Suspense fallback={<p className="px-4 py-12 text-center text-zinc-500">Carregando…</p>}>{children}</Suspense>;
 }
 
 function NotFound() {
@@ -63,6 +71,9 @@ createRoot(document.getElementById("root")!).render(
             <Route path="produtor/eventos/:id/vendas" element={<RequireAuth><EventSales /></RequireAuth>} />
             <Route path="produtor/financeiro" element={<RequireAuth><Finance /></RequireAuth>} />
             <Route path="produtor/equipe" element={<RequireAuth><Team /></RequireAuth>} />
+            <Route path="produtor/promoters" element={<RequireAuth><Promoters /></RequireAuth>} />
+            <Route path="promoter" element={<RequireAuth><PromoterPanel /></RequireAuth>} />
+            <Route path="ingressos/:id" element={<RequireAuth><TicketPage /></RequireAuth>} />
             <Route path="portaria" element={<RequireAuth><DoorHome /></RequireAuth>} />
             <Route path="portaria/:orgId/:eventId" element={<RequireAuth><DoorScanner /></RequireAuth>} />
             <Route path="admin" element={<RequireAuth><Admin /></RequireAuth>} />

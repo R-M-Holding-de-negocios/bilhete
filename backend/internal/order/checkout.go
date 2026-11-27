@@ -473,6 +473,11 @@ func (h *Handler) RunBackground(ctx context.Context) {
 		case <-slow.C:
 			h.reconcile(ctx)
 			h.retryWebhooks(ctx)
+			if n, err := h.store.ReleaseCommissions(ctx); err != nil {
+				slog.Error("liberar comissões", "err", err)
+			} else if n > 0 {
+				slog.Info("comissões liberadas", "quantidade", n)
+			}
 		}
 	}
 }

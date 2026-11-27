@@ -21,6 +21,7 @@ import (
 	"ticketfoco/internal/order"
 	"ticketfoco/internal/organizer"
 	"ticketfoco/internal/payments"
+	"ticketfoco/internal/promoter"
 	"ticketfoco/internal/report"
 	"ticketfoco/internal/ticket"
 	"ticketfoco/internal/upload"
@@ -45,6 +46,7 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 
 	ticketH := ticket.NewHandler(pool, auditLog)
 	reportH := report.NewHandler(pool)
+	promoterH := promoter.NewHandler(pool, auditLog, cfg.AppOrigin)
 	var sender mail.Sender = mail.Log{}
 	if cfg.SMTPHost != "" {
 		sender = mail.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.MailFrom}
@@ -52,6 +54,8 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 	mailer := ticket.NewMailer(pool, sender, cfg.AppOrigin)
 	worker := jobs.NewWorker(pool)
 	worker.Handle(ticket.JobOrderPaidEmail, mailer.SendOrderPaid)
+	worker.Handle(ticket.JobTransferOffer, mailer.SendTransferOffer)
+	worker.Handle(ticket.JobTransferAccepted, mailer.SendTransferAccepted)
 	go worker.Run(ctx)
 
 	r := chi.NewRouter()
@@ -110,6 +114,18 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 			}
 		})
 		r.With(authH.RequireUser).Get("/tickets", orderH.Tickets)
+		r.Route("/tickets/{ticketID}", func(r chi.Router) {
+			r.Use(authH.RequireUser)
+			r.Get("/", ticketH.Get)
+			r.With(httprate.LimitByIP(10, time.Minute)).Post("/transfer", ticketH.Offer)
+		})
+		r.Route("/transfers", func(r chi.Router) {
+			r.Use(authH.RequireUser)
+			r.Get("/", ticketH.Transfers)
+			r.Post("/{transferID}/accept", ticketH.Accept)
+			r.Post("/{transferID}/cancel", ticketH.CancelTransfer)
+		})
+		r.With(authH.RequireUser).Get("/promoter", promoterH.Mine)
 
 		// Avisos do gateway de pagamento (autenticados por token, sem sessão).
 		r.With(httprate.LimitByIP(300, time.Minute)).Post("/webhooks/asaas", orderH.Webhook)
@@ -143,6 +159,9 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 					r.Post("/events/{eventID}/coupons", orderH.CreateCoupon)
 					r.Post("/coupons/{couponID}/active", orderH.SetCouponActive)
 
+					r.Post("/events/{eventID}/promoters", promoterH.Create)
+					r.Put("/promoters/{promoterID}", promoterH.Update)
+
 					r.Get("/members", orgH.Members)
 					r.Post("/members", orgH.AddMember)
 					r.Put("/members/{userID}", orgH.UpdateMember)
@@ -158,6 +177,7 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 					r.Get("/events/{eventID}/orders", reportH.Orders)
 					r.Get("/events/{eventID}/orders.csv", reportH.OrdersCSV)
 					r.Get("/finance", reportH.Finance)
+					r.Get("/promoters", promoterH.List)
 				})
 
 				// Portaria (administrador ou portaria).

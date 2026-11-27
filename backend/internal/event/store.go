@@ -34,6 +34,8 @@ type Event struct {
 	FeePayer    string     `json:"fee_payer"`
 	Status      string     `json:"status"`
 	CreatedAt   time.Time  `json:"created_at"`
+	// Transferência de ingresso bloqueada a partir de tantos minutos antes do início.
+	TransferCutoffMinutes int `json:"transfer_cutoff_minutes"`
 
 	// Preenchidos conforme a consulta.
 	OrganizerName string       `json:"organizer_name,omitempty"`
@@ -73,6 +75,8 @@ type EventInput struct {
 	EndsAt      *time.Time
 	CoverImage  string
 	FeePayer    string
+
+	TransferCutoffMinutes int
 }
 
 type LotInput struct {
@@ -84,11 +88,11 @@ type LotInput struct {
 }
 
 const eventCols = `e.id, e.organizer_id, e.slug, e.title, e.description, e.venue_name, e.address,
-	e.city, e.state, e.starts_at, e.ends_at, e.cover_image, e.fee_payer, e.status, e.created_at`
+	e.city, e.state, e.starts_at, e.ends_at, e.cover_image, e.fee_payer, e.status, e.created_at, e.transfer_cutoff_minutes`
 
 func scanEvent(row pgx.Row, e *Event, extra ...any) error {
 	dest := append([]any{&e.ID, &e.OrganizerID, &e.Slug, &e.Title, &e.Description, &e.VenueName, &e.Address,
-		&e.City, &e.State, &e.StartsAt, &e.EndsAt, &e.CoverImage, &e.FeePayer, &e.Status, &e.CreatedAt}, extra...)
+		&e.City, &e.State, &e.StartsAt, &e.EndsAt, &e.CoverImage, &e.FeePayer, &e.Status, &e.CreatedAt, &e.TransferCutoffMinutes}, extra...)
 	err := row.Scan(dest...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
@@ -131,10 +135,10 @@ func (s *Store) Create(ctx context.Context, organizerID string, in EventInput) (
 	var e Event
 	err = scanEvent(s.pool.QueryRow(ctx,
 		`INSERT INTO events AS e (organizer_id, slug, title, description, venue_name, address, city, state,
-		                          starts_at, ends_at, cover_image, fee_payer)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING `+eventCols,
+		                          starts_at, ends_at, cover_image, fee_payer, transfer_cutoff_minutes)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING `+eventCols,
 		organizerID, slug, in.Title, in.Description, in.VenueName, in.Address, in.City, in.State,
-		in.StartsAt, in.EndsAt, in.CoverImage, in.FeePayer), &e)
+		in.StartsAt, in.EndsAt, in.CoverImage, in.FeePayer, in.TransferCutoffMinutes), &e)
 	return e, err
 }
 
@@ -143,10 +147,11 @@ func (s *Store) Update(ctx context.Context, organizerID, eventID string, in Even
 	err := scanEvent(s.pool.QueryRow(ctx,
 		`UPDATE events e
 		 SET title = $3, description = $4, venue_name = $5, address = $6, city = $7, state = $8,
-		     starts_at = $9, ends_at = $10, cover_image = $11, fee_payer = $12, updated_at = now()
+		     starts_at = $9, ends_at = $10, cover_image = $11, fee_payer = $12, transfer_cutoff_minutes = $13,
+		     updated_at = now()
 		 WHERE e.id = $1 AND e.organizer_id = $2 RETURNING `+eventCols,
 		eventID, organizerID, in.Title, in.Description, in.VenueName, in.Address, in.City, in.State,
-		in.StartsAt, in.EndsAt, in.CoverImage, in.FeePayer), &e)
+		in.StartsAt, in.EndsAt, in.CoverImage, in.FeePayer, in.TransferCutoffMinutes), &e)
 	return e, err
 }
 

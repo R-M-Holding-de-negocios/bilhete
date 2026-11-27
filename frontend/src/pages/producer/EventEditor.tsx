@@ -118,6 +118,7 @@ function DetailsForm({ orgId, event, onSaved }: { orgId: string; event: EventIte
     ends_at: toLocalInput(event?.ends_at ?? null),
     cover_image: event?.cover_image ?? "",
     fee_payer: event?.fee_payer ?? ("buyer" as "buyer" | "organizer"),
+    transfer_cutoff_minutes: String(event?.transfer_cutoff_minutes ?? 120),
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -152,7 +153,12 @@ function DetailsForm({ orgId, event, onSaved }: { orgId: string; event: EventIte
       setError("Informe a data e a hora de início.");
       return;
     }
-    const input: EventInput = { ...form, starts_at: startsAt, ends_at: fromLocalInput(form.ends_at) };
+    const input: EventInput = {
+      ...form,
+      starts_at: startsAt,
+      ends_at: fromLocalInput(form.ends_at),
+      transfer_cutoff_minutes: Number(form.transfer_cutoff_minutes),
+    };
     setBusy(true);
     try {
       if (event) {
@@ -245,6 +251,20 @@ function DetailsForm({ orgId, event, onSaved }: { orgId: string; event: EventIte
       >
         <option value="buyer">O comprador (somada ao preço do ingresso)</option>
         <option value="organizer">O produtor (descontada do repasse)</option>
+      </Select>
+
+      <Select
+        label="Transferência de ingressos"
+        hint="Quem comprou pode passar o ingresso para outra pessoa até este prazo. A transferência gera um QR Code novo."
+        value={form.transfer_cutoff_minutes}
+        onChange={set("transfer_cutoff_minutes")}
+      >
+        <option value="0">Até o início do evento</option>
+        <option value="60">Até 1 hora antes do início</option>
+        <option value="120">Até 2 horas antes do início</option>
+        <option value="360">Até 6 horas antes do início</option>
+        <option value="1440">Até 1 dia antes do início</option>
+        <option value="10080">Até 7 dias antes do início</option>
       </Select>
 
       <FormError message={error} />

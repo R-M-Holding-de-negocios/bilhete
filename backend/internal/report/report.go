@@ -196,8 +196,8 @@ const ordersSQL = `SELECT o.id, o.created_at, o.paid_at, o.status, u.name, u.ema
 	  AND ($3 = '' OR u.name ILIKE '%%' || $3 || '%%' OR u.email::text ILIKE '%%' || $3 || '%%')
 	ORDER BY o.created_at DESC`
 
-// PromoterNameSQL é preenchido pelo módulo de promoters (nome do promoter do pedido).
-var PromoterNameSQL = `NULL::text`
+// PromoterNameSQL traz o nome do promoter do pedido.
+var PromoterNameSQL = `(SELECT name FROM promoters WHERE id = o.promoter_id)`
 
 var validStatus = map[string]bool{"": true, "pending": true, "paid": true, "expired": true, "cancelled": true,
 	"refunded": true, "needs_refund": true}

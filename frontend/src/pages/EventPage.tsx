@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { Link, useParams } from "react-router";
-import { Cart } from "../components/Cart";
+import { Link, useParams, useSearchParams } from "react-router";
+import { Cart, rememberPromoter } from "../components/Cart";
 import { LoadError, Loading, useLoad } from "../components/ui";
 import { ApiError, api } from "../lib/api";
 import { formatDateTime } from "../lib/format";
@@ -16,6 +16,14 @@ export function EventPage() {
       }),
     [slug],
   );
+
+  // Link de promoter (?p=codigo): guarda para o pedido.
+  const [params] = useSearchParams();
+  const promoterCode = params.get("p");
+  const eventId = data?.event?.id;
+  useEffect(() => {
+    if (eventId && promoterCode && /^[a-z0-9-]{3,30}$/i.test(promoterCode)) rememberPromoter(eventId, promoterCode.toLowerCase());
+  }, [eventId, promoterCode]);
 
   const title = data?.event?.title;
   useEffect(() => {

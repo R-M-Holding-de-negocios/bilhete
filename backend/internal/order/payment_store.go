@@ -138,14 +138,12 @@ func (s *Store) MarkRefunded(ctx context.Context, orderID string) (bool, error) 
 			return false, err
 		}
 	}
-	if err := afterRefund(ctx, tx, orderID); err != nil {
+	if _, err := tx.Exec(ctx,
+		`UPDATE commissions SET status = 'cancelled', updated_at = now() WHERE order_id = $1`, orderID); err != nil {
 		return false, err
 	}
 	return true, tx.Commit(ctx)
 }
-
-// afterRefund é o ponto para outros módulos reagirem ao estorno dentro da mesma transação.
-var afterRefund = func(ctx context.Context, tx pgx.Tx, orderID string) error { return nil }
 
 // ---------- Pagamentos ----------
 
