@@ -1,4 +1,12 @@
 # SITE_ADDRESS é o domínio (ex.: ticketfoco.com). O Caddy emite e renova o HTTPS sozinho.
+# A API limita tentativas por IP. Estes cabeçalhos vêm do visitante e poderiam ser falsificados:
+# o Caddy apaga e escreve o IP real da conexão.
+(real_ip) {
+	header_up -True-Client-IP
+	header_up X-Real-IP {remote_host}
+	header_up X-Forwarded-For {remote_host}
+}
+
 {$SITE_ADDRESS} {
 	encode zstd gzip
 
@@ -7,16 +15,38 @@
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		# Só scripts do próprio site; imagens também de data:/blob: (QR Code e prévia de upload).
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		# Câmera só para o leitor da portaria, no próprio site.
+		Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy "same-origin"
 		-Server
 	}
 
+	# Robôs de prévia de link (WhatsApp, Instagram, Facebook, X, Telegram...) não rodam JavaScript:
+	# recebem uma página com título, data, local e capa do evento.
+	@preview {
+		path /e/*
+		header_regexp User-Agent (?i)(whatsapp|facebookexternalhit|facebot|instagram|twitterbot|telegrambot|slackbot|linkedinbot|discordbot|skypeuripreview|googlebot|bingbot)
+	}
+	handle @preview {
+		uri replace /e/ /api/og/e/
+		reverse_proxy api:8080 {
+			import real_ip
+		}
+	}
+
 	handle /api/* {
-		reverse_proxy api:8080
+		reverse_proxy api:8080 {
+			import real_ip
+		}
 	}
 
 	# Imagens enviadas pelos produtores.
 	handle /uploads/* {
-		reverse_proxy api:8080
+		reverse_proxy api:8080 {
+			import real_ip
+		}
 	}
 
 	handle {

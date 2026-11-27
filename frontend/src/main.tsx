@@ -7,6 +7,9 @@ import { Account } from "./pages/Account";
 import { EventPage } from "./pages/EventPage";
 import { PromoterPanel } from "./pages/PromoterPanel";
 import { TicketPage } from "./pages/TicketPage";
+import { ForgotPassword, ResetPassword } from "./pages/Password";
+import { Privacy, Terms } from "./pages/Legal";
+import { AccountData } from "./pages/AccountData";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
 import { OrderPage } from "./pages/OrderPage";
@@ -55,6 +58,11 @@ createRoot(document.getElementById("root")!).render(
             <Route index element={<Home />} />
             <Route path="entrar" element={<Login />} />
             <Route path="cadastro" element={<Register />} />
+            <Route path="esqueci-senha" element={<ForgotPassword />} />
+            <Route path="redefinir-senha" element={<ResetPassword />} />
+            <Route path="termos" element={<Terms />} />
+            <Route path="privacidade" element={<Privacy />} />
+            <Route path="conta/dados" element={<RequireAuth><AccountData /></RequireAuth>} />
             <Route
               path="conta"
               element={

@@ -59,9 +59,17 @@ export function Layout() {
       <footer className="border-t border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap justify-between gap-2 px-4 py-6 text-sm text-zinc-500">
           <span>Ticket Foco · Feira de Santana e região</span>
-          <Link to="/produtor" className="hover:text-zinc-800 hover:underline">
-            Quero vender ingressos
-          </Link>
+          <div className="flex flex-wrap gap-4">
+            <Link to="/termos" className="hover:text-zinc-800 hover:underline">
+              Termos de Uso
+            </Link>
+            <Link to="/privacidade" className="hover:text-zinc-800 hover:underline">
+              Privacidade
+            </Link>
+            <Link to="/produtor" className="hover:text-zinc-800 hover:underline">
+              Quero vender ingressos
+            </Link>
+          </div>
         </div>
       </footer>
     </div>

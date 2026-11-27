@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/httprate"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"ticketfoco/internal/admin"
 	"ticketfoco/internal/audit"
 	"ticketfoco/internal/auth"
 	"ticketfoco/internal/config"
@@ -37,7 +38,9 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 	if cfg.PaymentGateway == "asaas" {
 		gw = payments.NewAsaas(cfg.AsaasBaseURL, cfg.AsaasAPIKey)
 	}
-	orderH := order.NewHandler(order.NewStore(pool, cfg.FeeBPS, gw.RequiresWallet()), auditLog, gw, cfg.AsaasWebhookToken)
+	orderStore := order.NewStore(pool, cfg.FeeBPS, gw.RequiresWallet())
+	orderH := order.NewHandler(orderStore, auditLog, gw, cfg.AsaasWebhookToken)
+	adminH := admin.NewHandler(pool, auditLog, gw, orderStore)
 	uploadH, err := upload.NewHandler(cfg.UploadDir)
 	if err != nil {
 		return nil, err
@@ -56,6 +59,7 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 	worker.Handle(ticket.JobOrderPaidEmail, mailer.SendOrderPaid)
 	worker.Handle(ticket.JobTransferOffer, mailer.SendTransferOffer)
 	worker.Handle(ticket.JobTransferAccepted, mailer.SendTransferAccepted)
+	worker.Handle(auth.JobPasswordResetEmail, auth.ResetMailer{Pool: pool, Sender: sender, AppOrigin: cfg.AppOrigin}.Send)
 	go worker.Run(ctx)
 
 	r := chi.NewRouter()
@@ -91,14 +95,19 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 			limited := r.With(httprate.LimitByIP(cfg.AuthRateLimit, time.Minute))
 			limited.Post("/register", authH.Register)
 			limited.Post("/login", authH.Login)
+			limited.Post("/forgot-password", authH.Forgot)
+			limited.Post("/reset-password", authH.Reset)
 
 			r.Post("/logout", authH.Logout)
 			r.With(authH.RequireUser).Get("/me", authH.Me)
+			r.With(authH.RequireUser, httprate.LimitByIP(cfg.AuthRateLimit, time.Minute)).Post("/change-password", authH.ChangePassword)
+			r.With(authH.RequireUser, httprate.LimitByIP(5, time.Minute)).Get("/my-data", admin.MyData(pool, auditLog))
 		})
 
 		// Público: vitrine de eventos.
 		r.Get("/events", eventH.PublicList)
 		r.Get("/events/{slug}", eventH.PublicGet)
+		r.Get("/og/e/{slug}", event.OpenGraph(pool, cfg.AppOrigin))
 
 		// Compra.
 		r.With(httprate.LimitByIP(60, time.Minute)).Post("/quote", orderH.Quote)
@@ -198,6 +207,12 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 			r.Get("/events", eventH.AdminList)
 			r.Post("/events/{eventID}/suspend", eventH.AdminSuspend)
 			r.Post("/events/{eventID}/restore", eventH.AdminRestore)
+			r.Get("/orders", adminH.Orders)
+			r.Post("/orders/{orderID}/refund", adminH.Refund)
+			r.Get("/users", adminH.Users)
+			r.Get("/audit", adminH.Audit)
+			r.Get("/health", adminH.Health)
+			r.Post("/jobs/{jobID}/retry", adminH.RetryJob)
 		})
 
 		r.NotFound(func(w http.ResponseWriter, r *http.Request) {

@@ -25,14 +25,21 @@ export function sql(q) {
   }).trim();
 }
 
+// Cada cliente de teste é um visitante com IP próprio, para os limites por IP não somarem entre testes
+// seguidos. Só funciona no ambiente local: em produção o Caddy sobrescreve este cabeçalho.
+let clients = 0;
+const ipBase = Math.floor(Math.random() * 200) + 20;
+
 export class Client {
   cookie = "";
+  ip = `10.${ipBase}.${Math.floor(++clients / 250)}.${(clients % 250) + 1}`;
   async call(method, path, body, headers = {}) {
     const res = await fetch(B + path, {
       method,
       headers: {
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...(this.cookie ? { Cookie: this.cookie } : {}),
+        "X-Real-IP": this.ip,
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -137,6 +144,8 @@ export function cleanup(n = N) {
   const stmts = [
     `delete from webhook_events where payload->'payment'->>'externalReference' in (select id::text from orders where id in ${orders})`,
     `delete from jobs where payload->>'order_id' in (select id::text from orders where id in ${orders})`,
+    `delete from jobs where payload->>'user_id' in (select id::text from users where email like '${like}')`,
+    `delete from jobs where payload->>'transfer_id' in (select id::text from ticket_transfers where from_user_id in ${users})`,
     `delete from payments where order_id in ${orders}`,
     `delete from tickets where order_id in ${orders}`,
     `delete from orders where id in ${orders}`,

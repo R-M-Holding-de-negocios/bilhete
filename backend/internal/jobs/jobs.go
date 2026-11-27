@@ -106,10 +106,10 @@ func (w *Worker) RunOnce(ctx context.Context) (int, error) {
 			cancel()
 		}
 		if runErr == nil {
-			_, err = tx.Exec(ctx, `UPDATE jobs SET done_at = now(), attempts = attempts + 1, last_error = '' WHERE id = $1`, j.id)
+			_, err = tx.Exec(ctx, `UPDATE jobs SET done_at = now(), attempts = attempts + 1, last_error = '', payload = payload - 'token' WHERE id = $1`, j.id)
 		} else if j.attempts+1 >= maxAttempts {
 			slog.Error("tarefa desistida", "id", j.id, "tipo", j.kind, "err", runErr)
-			_, err = tx.Exec(ctx, `UPDATE jobs SET failed_at = now(), attempts = attempts + 1, last_error = $2 WHERE id = $1`,
+			_, err = tx.Exec(ctx, `UPDATE jobs SET failed_at = now(), attempts = attempts + 1, last_error = $2, payload = payload - 'token' WHERE id = $1`,
 				j.id, runErr.Error())
 		} else {
 			// Espera crescente: 1, 2, 4, 8... minutos.

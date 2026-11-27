@@ -7,7 +7,8 @@ export function Login() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const backTo = (location.state as { from?: string } | null)?.from ?? "/conta";
+  const state = location.state as { from?: string; notice?: string } | null;
+  const backTo = state?.from ?? "/conta";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -42,6 +43,11 @@ export function Login() {
       }
     >
       <form onSubmit={onSubmit} className="space-y-4">
+        {state?.notice ? (
+          <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+            {state.notice}
+          </p>
+        ) : null}
         <Field
           label="E-mail"
           type="email"
@@ -60,6 +66,11 @@ export function Login() {
         />
         <FormError message={error} />
         <SubmitButton busy={busy}>Entrar</SubmitButton>
+        <p className="text-center text-sm">
+          <Link to="/esqueci-senha" className="font-medium text-brand-600 hover:underline">
+            Esqueci minha senha
+          </Link>
+        </p>
       </form>
     </AuthCard>
   );

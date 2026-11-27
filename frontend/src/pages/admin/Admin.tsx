@@ -5,6 +5,17 @@ import { Badge, Empty, LoadError, Loading, useLoad } from "../../components/ui";
 import { api, errorMessage, type EventItem, type Organizer, type OrganizerStatus } from "../../lib/api";
 import { formatDateTime, formatDocument, formatPhone } from "../../lib/format";
 import { eventStatusBadge } from "../producer/ProducerHome";
+import { AdminAudit, AdminHealthView, AdminOrders, AdminUsers } from "./Operations";
+
+const sections = {
+  organizers: "Produtores",
+  events: "Eventos",
+  orders: "Pedidos",
+  users: "Pessoas",
+  audit: "Auditoria",
+  health: "Operação",
+} as const;
+type Section = keyof typeof sections;
 
 const tabs: { status: OrganizerStatus; label: string }[] = [
   { status: "pending", label: "Aguardando análise" },
@@ -19,13 +30,13 @@ const tabClass = (active: boolean) =>
   }`;
 
 export function Admin() {
-  const [section, setSection] = useState<"organizers" | "events">("organizers");
+  const [section, setSection] = useState<Section>("organizers");
 
   return (
     <div className="page">
       <h1 className="text-2xl font-bold tracking-tight">Administração</h1>
-      <div className="mt-4 flex gap-6 border-b border-zinc-200 text-sm font-medium">
-        {(["organizers", "events"] as const).map((s) => (
+      <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-b border-zinc-200 text-sm font-medium">
+        {(Object.keys(sections) as Section[]).map((s) => (
           <button
             key={s}
             onClick={() => setSection(s)}
@@ -33,11 +44,16 @@ export function Admin() {
               section === s ? "border-brand-600 text-brand-700" : "border-transparent text-zinc-600 hover:text-zinc-900"
             }`}
           >
-            {s === "organizers" ? "Produtores" : "Eventos"}
+            {sections[s]}
           </button>
         ))}
       </div>
-      {section === "organizers" ? <Organizers /> : <Events />}
+      {section === "organizers" ? <Organizers /> : null}
+      {section === "events" ? <Events /> : null}
+      {section === "orders" ? <AdminOrders /> : null}
+      {section === "users" ? <AdminUsers /> : null}
+      {section === "audit" ? <AdminAudit /> : null}
+      {section === "health" ? <AdminHealthView /> : null}
     </div>
   );
 }

@@ -358,6 +358,11 @@ export const api = {
     request<{ user: User }>("POST", "/auth/login", { email, password }),
   register: (name: string, email: string, password: string) =>
     request<{ user: User }>("POST", "/auth/register", { name, email, password }),
+  forgotPassword: (email: string) => request<void>("POST", "/auth/forgot-password", { email }),
+  resetPassword: (token: string, password: string) => request<void>("POST", "/auth/reset-password", { token, password }),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>("POST", "/auth/change-password", { current_password, new_password }),
+  myDataUrl: "/api/auth/my-data",
   logout: () => request<void>("POST", "/auth/logout"),
 
   // Vitrine
@@ -463,6 +468,70 @@ export const api = {
   adminEvents: () => request<{ events: EventItem[] }>("GET", "/admin/events"),
   adminSuspendEvent: (id: string) => request<void>("POST", `/admin/events/${id}/suspend`),
   adminRestoreEvent: (id: string) => request<void>("POST", `/admin/events/${id}/restore`),
+  adminOrders: (status: string, q: string) =>
+    request<{ orders: AdminOrder[]; needs_refund: number }>(
+      "GET",
+      `/admin/orders?status=${status}&q=${encodeURIComponent(q)}`,
+    ),
+  adminRefund: (id: string, reason: string) => request<{ status: string }>("POST", `/admin/orders/${id}/refund`, { reason }),
+  adminUsers: (q: string) => request<{ users: AdminUser[] }>("GET", `/admin/users?q=${encodeURIComponent(q)}`),
+  adminAudit: (action: string, q: string) =>
+    request<{ entries: AuditEntry[] }>("GET", `/admin/audit?action=${encodeURIComponent(action)}&q=${encodeURIComponent(q)}`),
+  adminHealth: () => request<AdminHealth>("GET", "/admin/health"),
+  adminRetryJob: (id: number) => request<void>("POST", `/admin/jobs/${id}/retry`),
+};
+
+export type AdminOrder = {
+  id: string;
+  status: Order["status"];
+  total_cents: number;
+  created_at: string;
+  paid_at: string | null;
+  refunded_at: string | null;
+  buyer_name: string;
+  buyer_email: string;
+  event_title: string;
+  organizer: string;
+  payment_provider: string;
+  payment_method: string;
+  payment_status: string;
+};
+
+export type AdminUser = {
+  id: string;
+  name: string;
+  email: string;
+  is_platform_admin: boolean;
+  created_at: string;
+  paid_orders: number;
+  roles: string[];
+};
+
+export type AuditEntry = {
+  id: number;
+  created_at: string;
+  user_email: string;
+  action: string;
+  entity: string;
+  entity_id: string;
+  ip: string;
+  metadata: Record<string, unknown>;
+};
+
+export type AdminHealth = {
+  gateway: string;
+  unprocessed_webhooks: number;
+  queued_jobs: number;
+  webhooks: {
+    id: number;
+    provider: string;
+    event_id: string;
+    event_type: string;
+    received_at: string;
+    processed_at: string | null;
+    error: string;
+  }[];
+  jobs: { id: number; kind: string; attempts: number; last_error: string; created_at: string; failed: boolean }[];
 };
 
 export function errorMessage(err: unknown): string {

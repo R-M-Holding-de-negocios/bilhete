@@ -70,6 +70,17 @@ export function Register() {
           onChange={(e) => setPassword(e.target.value)}
         />
         <FormError message={error} />
+        <p className="text-xs text-zinc-500">
+          Ao criar a conta, você concorda com os{" "}
+          <Link to="/termos" target="_blank" className="underline">
+            Termos de Uso
+          </Link>{" "}
+          e a{" "}
+          <Link to="/privacidade" target="_blank" className="underline">
+            Política de Privacidade
+          </Link>
+          .
+        </p>
         <SubmitButton busy={busy}>Criar conta</SubmitButton>
       </form>
     </AuthCard>
