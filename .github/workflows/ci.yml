@@ -1,9 +1,15 @@
 name: CI
 
+# Roda em todo push (qualquer branch) e em pull requests. Três partes independentes:
+# backend (formatação, vet, testes), frontend (tipos e build) e ponta a ponta (sobe banco + API + Mailpit
+# com docker compose e roda os roteiros de scripts/e2e, os mesmos que rodam no computador).
 on:
   push:
-    branches: [main]
   pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend:
@@ -16,6 +22,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Formatação (gofmt)
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && echo "Rode gofmt -w nos arquivos acima." && exit 1)
       - run: go vet ./...
       - run: go test ./...
       - run: go build ./...
@@ -33,4 +42,37 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: Tipos (TypeScript)
+        run: npx tsc -b --noEmit
       - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Subir banco, API e Mailpit
+        run: docker compose up -d
+      - name: Esperar a API
+        run: |
+          for i in $(seq 1 90); do
+            curl -fs http://localhost:8080/api/health && exit 0
+            sleep 2
+          done
+          docker compose logs api
+          exit 1
+      - name: Testes de ponta a ponta
+        run: |
+          set -e
+          node scripts/teste-compra.mjs
+          for t in pagamento ingresso painel promoter-transferencia conta-admin conta-historico cancelamento evento-cancelado portaria-offline carga; do
+            echo "::group::$t"
+            node scripts/e2e/$t.mjs
+            echo "::endgroup::"
+          done
+      - name: Logs da API (se falhou)
+        if: failure()
+        run: docker compose logs api --tail 300
