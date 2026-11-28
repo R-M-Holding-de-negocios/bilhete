@@ -98,7 +98,7 @@ try {
   o = (await ana.call("GET", `/orders/${o1.id}`)).data.order;
   check("estorno: pedido reembolsado e ingresso cancelado", [o.status, o.tickets[0].status], ["refunded", "cancelled"]);
   check("estorno devolve o estoque", sql(`select sold from lots where id='${lotId}'`), "2");
-  check("ingresso cancelado sai de Meus ingressos", (await ana.call("GET", "/tickets")).data.tickets.length, 0);
+  check("ingresso estornado fica no histórico como cancelado", (await ana.call("GET", "/tickets")).data.tickets.map((t) => t.status), ["cancelled"]);
   check("auditoria do pagamento", sql(`select count(*) from audit_logs where entity_id='${o1.id}' and action in ('order.paid','order.refunded','payment.create')`), "3");
 } catch (e) {
   fail(e);

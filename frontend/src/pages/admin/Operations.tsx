@@ -4,6 +4,7 @@ import { Badge, Empty, LoadError, Loading, useLoad } from "../../components/ui";
 import { api, errorMessage, type AdminOrder } from "../../lib/api";
 import { formatShortDateTime, money } from "../../lib/format";
 import { orderStatusBadge } from "../OrderPage";
+import { MonitorChecks } from "./MonitorChecks";
 
 const inputClass = "input max-w-xs";
 
@@ -267,6 +268,7 @@ export function AdminHealthView() {
 
   return (
     <div className="mt-6 space-y-8">
+      <MonitorChecks />
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="card p-4">
           <p className="text-sm text-zinc-600">Meio de pagamento</p>

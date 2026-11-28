@@ -115,10 +115,12 @@ type Seller struct {
 // UserTicket é um ingresso na lista "Meus ingressos".
 type UserTicket struct {
 	Ticket
-	OrderID string       `json:"order_id"`
-	UsedAt  *time.Time   `json:"used_at"`
-	Past    bool         `json:"past"` // o evento já terminou
-	Event   EventSummary `json:"event"`
+	OrderID string     `json:"order_id"`
+	UsedAt  *time.Time `json:"used_at"`
+	Past    bool       `json:"past"` // o evento já terminou
+	// O evento foi cancelado pelo produtor (o ingresso vem cancelado e a compra, estornada).
+	EventCancelled bool         `json:"event_cancelled"`
+	Event          EventSummary `json:"event"`
 }
 
 // OrdersPage é quantos pedidos a lista "Meus pedidos" traz por vez.
@@ -341,6 +343,9 @@ func markPaid(ctx context.Context, tx pgx.Tx, orderID string) (bool, error) {
 	return true, createCommission(ctx, tx, orderID)
 }
 
+// JobEventCancelRefund estorna um pedido de evento cancelado (tratada no pacote admin).
+const JobEventCancelRefund = "event_cancel_refund"
+
 // JobOrderPaidEmail é o tipo da tarefa de envio dos ingressos (tratada no pacote ticket).
 const JobOrderPaidEmail = "order_paid_email"
 
@@ -523,12 +528,12 @@ func (s *Store) Get(ctx context.Context, userID, orderID string) (Order, error) 
 func (s *Store) TicketsByUser(ctx context.Context, userID string) ([]UserTicket, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT t.id, t.code, t.status, i.description, t.order_id, t.used_at,
-		        coalesce(e.ends_at, e.starts_at + interval '6 hours') < now(),
+		        coalesce(e.ends_at, e.starts_at + interval '6 hours') < now(), e.status = 'cancelled',
 		        e.id, e.slug, e.title, e.venue_name, e.city, e.starts_at
 		 FROM tickets t
 		 JOIN order_items i ON i.id = t.order_item_id
 		 JOIN events e ON e.id = t.event_id
-		 WHERE t.holder_user_id = $1 AND t.status <> 'cancelled'
+		 WHERE t.holder_user_id = $1
 		 ORDER BY e.starts_at DESC, i.description, t.id LIMIT 300`, userID)
 	if err != nil {
 		return nil, err
@@ -537,7 +542,7 @@ func (s *Store) TicketsByUser(ctx context.Context, userID string) ([]UserTicket,
 	list := make([]UserTicket, 0)
 	for rows.Next() {
 		var t UserTicket
-		if err := rows.Scan(&t.ID, &t.Code, &t.Status, &t.Description, &t.OrderID, &t.UsedAt, &t.Past,
+		if err := rows.Scan(&t.ID, &t.Code, &t.Status, &t.Description, &t.OrderID, &t.UsedAt, &t.Past, &t.EventCancelled,
 			&t.Event.ID, &t.Event.Slug, &t.Event.Title, &t.Event.VenueName, &t.Event.City, &t.Event.StartsAt); err != nil {
 			return nil, err
 		}

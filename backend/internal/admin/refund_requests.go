@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -22,10 +23,14 @@ import (
 	"ticketfoco/internal/httpx"
 	"ticketfoco/internal/jobs"
 	"ticketfoco/internal/mail"
+	"ticketfoco/internal/monitor"
 )
 
 // JobRefundDecided avisa o comprador por e-mail que o pedido de cancelamento foi aprovado ou recusado.
 const JobRefundDecided = "refund_request_decided_email"
+
+// JobRefundNew avisa a equipe que chegou um pedido de cancelamento.
+const JobRefundNew = "refund_request_new_email"
 
 func decodeText(w http.ResponseWriter, r *http.Request, field string) (string, bool) {
 	var req map[string]string
@@ -99,6 +104,9 @@ func (h *Handler) RequestRefund(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			httpx.Internal(w, "pedir cancelamento", err)
 			return
+		}
+		if err := jobs.Enqueue(ctx, h.pool, JobRefundNew, map[string]string{"request_id": id}); err != nil {
+			slog.Error("avisar a equipe do pedido de cancelamento", "err", err)
 		}
 		h.audit.Log(ctx, audit.Entry{UserID: user.ID, Action: "order.refund_request", Entity: "order", EntityID: orderID,
 			IP: httpx.ClientIP(r), Metadata: map[string]any{"request_id": id}})
@@ -334,6 +342,50 @@ type RefundMailer struct {
 	Pool      *pgxpool.Pool
 	Sender    mail.Sender
 	AppOrigin string
+	TeamTo    []string // ALERT_EMAIL; vazio = administradores da plataforma
+}
+
+// SendNew avisa a equipe que um comprador pediu cancelamento.
+func (m RefundMailer) SendNew(ctx context.Context, payload json.RawMessage) error {
+	var p struct {
+		RequestID string `json:"request_id"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return err
+	}
+	var status, reason, buyer, title string
+	var total int
+	err := m.Pool.QueryRow(ctx,
+		`SELECT rr.status, rr.reason, u.name, e.title, o.total_cents
+		 FROM refund_requests rr JOIN users u ON u.id = rr.user_id
+		 JOIN orders o ON o.id = rr.order_id JOIN events e ON e.id = o.event_id WHERE rr.id = $1`, p.RequestID).
+		Scan(&status, &reason, &buyer, &title, &total)
+	if errors.Is(err, pgx.ErrNoRows) || status != "open" {
+		return nil // já resolvido ou desistiu antes do e-mail sair
+	}
+	if err != nil {
+		return err
+	}
+	to, err := monitor.Recipients(ctx, m.Pool, m.TeamTo)
+	if err != nil || len(to) == 0 {
+		return err
+	}
+	link := m.AppOrigin + "/admin"
+	value := fmt.Sprintf("R$ %d,%02d", total/100, total%100)
+	text := fmt.Sprintf("%s pediu o cancelamento de uma compra de %s em %s.\n\nMotivo: %s\n\nResponder em Administração → Cancelamentos: %s\n",
+		buyer, value, title, reason, link)
+	e := mail.Escape
+	html := fmt.Sprintf(`<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#18181b">`+
+		`<p style="font-size:18px;font-weight:bold;color:#5b34f5">Ticket Foco · equipe</p>`+
+		`<p><strong>%s</strong> pediu o cancelamento de uma compra de %s em <strong>%s</strong>.</p>`+
+		`<p style="background:#f4f4f5;padding:10px 12px;border-radius:8px">Motivo: %s</p>`+
+		`<p><a href="%s">Responder em Administração → Cancelamentos</a></p></div>`, e(buyer), e(value), e(title), e(reason), e(link))
+	for _, addr := range to {
+		if err := m.Sender.Send(ctx, mail.Message{To: addr, Subject: "Pedido de cancelamento: " + title, Text: text, HTML: html}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (m RefundMailer) Send(ctx context.Context, payload json.RawMessage) error {

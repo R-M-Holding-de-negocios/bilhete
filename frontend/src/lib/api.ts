@@ -46,7 +46,20 @@ export type LotInput = Omit<Lot, "id" | "sold">;
 
 export type TicketType = { id: string; name: string; description: string; lots: Lot[] };
 
-export type EventStatus = "draft" | "published" | "suspended";
+export type EventStatus = "draft" | "published" | "suspended" | "cancelled";
+
+/** Andamento dos estornos de um evento cancelado. */
+export type EventCancellation = {
+  status: EventStatus;
+  cancel_reason: string;
+  cancelled_at: string | null;
+  refunded: number;
+  to_refund: number;
+  failed_jobs: number;
+  refund_cents: number;
+};
+
+export type MonitorCheck = { key: string; value: number; text: string };
 
 export type EventItem = {
   id: string;
@@ -64,6 +77,7 @@ export type EventItem = {
   fee_payer: "buyer" | "organizer";
   transfer_cutoff_minutes: number;
   status: EventStatus;
+  cancel_reason: string;
   organizer_name?: string;
   min_price_cents?: number | null;
   sold?: number;
@@ -127,6 +141,8 @@ export type UserTicket = Ticket & {
   used_at: string | null;
   /** O evento já terminou. */
   past: boolean;
+  /** O produtor cancelou o evento (ingresso cancelado, compra estornada). */
+  event_cancelled: boolean;
   event: EventSummary;
 };
 
@@ -469,6 +485,10 @@ export const api = {
     request<{ event: EventItem }>("PUT", `/organizers/${org}/events/${id}`, input),
   publishEvent: (org: string, id: string) => request<void>("POST", `/organizers/${org}/events/${id}/publish`),
   unpublishEvent: (org: string, id: string) => request<void>("POST", `/organizers/${org}/events/${id}/unpublish`),
+  cancelEvent: (org: string, id: string, reason: string) =>
+    request<{ cancellation: EventCancellation; pending_cancelled: number }>("POST", `/organizers/${org}/events/${id}/cancel`, { reason }),
+  eventCancellation: (org: string, id: string) =>
+    request<{ cancellation: EventCancellation }>("GET", `/organizers/${org}/events/${id}/cancellation`),
   createTicketType: (org: string, eventId: string, name: string, description: string) =>
     request<{ ticket_type: TicketType }>("POST", `/organizers/${org}/events/${eventId}/ticket-types`, {
       name,
@@ -561,6 +581,8 @@ export const api = {
     request<{ entries: AuditEntry[] }>("GET", `/admin/audit?action=${encodeURIComponent(action)}&q=${encodeURIComponent(q)}`),
   adminHealth: () => request<AdminHealth>("GET", "/admin/health"),
   adminRetryJob: (id: number) => request<void>("POST", `/admin/jobs/${id}/retry`),
+  adminMonitor: () => request<{ checks: MonitorCheck[] }>("GET", "/admin/monitor"),
+  adminMonitorRun: () => request<{ alerted: MonitorCheck[] }>("POST", "/admin/monitor/run"),
 };
 
 export type AdminOrder = {

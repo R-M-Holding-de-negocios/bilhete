@@ -159,6 +159,7 @@ export const eventStatusBadge: Record<EventStatus, { tone: "gray" | "green" | "r
   draft: { tone: "gray", label: "Rascunho" },
   published: { tone: "green", label: "À venda" },
   suspended: { tone: "red", label: "Suspenso" },
+  cancelled: { tone: "red", label: "Cancelado" },
 };
 
 function EventList({ org }: { org: Organizer }) {

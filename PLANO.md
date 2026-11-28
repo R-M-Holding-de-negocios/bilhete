@@ -99,6 +99,9 @@ Registradas aqui para os sócios revisarem. Todas são fáceis de trocar depois.
 | D26 | Área do cliente: evento "passado" é o que terminou (fim informado, ou 6 horas depois do início); pedidos nunca pagos (prazo encerrado ou cancelados) ficam escondidos atrás de um filtro; o comprovante mostra o produtor e, só quando é empresa, razão social e CNPJ — CPF de produtor pessoa física não aparece; o comprovante diz que não é nota fiscal | Mesma regra de fim de evento já usada na comissão; pedidos abandonados no Pix poluíam a lista; CPF é dado pessoal do produtor e o comprador não precisa dele |
 | D27 | Conta trocada em outra aba: o site manda em cada chamada a conta que a aba acha que está conectada (cabeçalho X-Account); se a sessão do navegador for de outra conta, o servidor recusa (409 session_changed) e a aba recarrega com um aviso. As abas também se atualizam sozinhas quando outra aba entra ou sai | O cookie de sessão é um só por navegador; uma aba antiga mostrava o nome da conta anterior enquanto comprava na conta nova (achado em teste manual) |
 | D28 | Pedido de cancelamento pelo site: vale para a compra inteira; só para compra paga, antes do evento, sem ingresso usado, transferido ou em transferência; enquanto está em análise o ingresso não pode ser transferido; a equipe aprova (mesmo estorno manual) ou recusa com resposta obrigatória, e o comprador recebe e-mail; depois de recusado pode pedir de novo | A regra de direito (N8) é jurídica: até ela existir, a decisão fica com uma pessoa, com os dados na tela. Estornar compra com ingresso de outra pessoa cancelaria o ingresso dela sem aviso |
+| D29 | Cancelamento de evento pelo produtor (admin do produtor): só evento publicado; cancela Pix não pagos e transferências abertas; estorna cada compra paga numa tarefa própria (com retentativa) e devolve o valor inteiro, com a taxa; pagamento que chegar depois para evento cancelado não emite ingresso e é estornado sozinho; não tem volta | Os Termos dizem que a taxa volta quando o evento é cancelado; estorno em tarefa não trava a tela em evento grande e sobrevive a falha do gateway; o caso do Pix pago depois era um furo real (ingresso emitido para evento cancelado) |
+| D30 | Ingresso cancelado (estorno ou evento cancelado) passa a aparecer em Minha conta, na aba Passados, como "Reembolsado" / "Evento cancelado" | Antes sumia e o comprador não tinha registro |
+| D31 | Alertas de operação pela própria API (a cada 5 min, e-mail para ALERT_EMAIL ou administradores, sem repetir por 12 h) mais monitor externo de /api/health para queda total; a equipe recebe e-mail a cada pedido de cancelamento | Sem custo e sem serviço novo; o que só o sistema vê fica nele, o que precisa de fora (servidor caído) fica num monitor gratuito |
 
 ## 1.6 Registro de travas
 
@@ -137,6 +140,8 @@ Na ordem. Os itens marcados (S) dependem dos sócios.
 9. Agendar o backup (`scripts/backup.sh`) e testar uma restauração.
 10. Ensaio geral com um evento real pequeno: compra com Pix de verdade, e-mail recebido, transferência, entrada pela câmera de um Android e de um iPhone, portaria em modo avião (validar, voltar a rede e conferir o envio), estorno pelo admin.
 11. Colar o link de um evento no WhatsApp e conferir a prévia.
+12. Definir `ALERT_EMAIL` no `.env` e cadastrar `https://dominio/api/health` num monitor externo gratuito (README, "Monitoramento"). Testar: Administração → Operação → "Conferir e alertar agora".
+13. Ver a primeira execução verde dos testes no GitHub (aba Actions).
 
 ---
 

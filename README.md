@@ -61,8 +61,11 @@ Com a API rodando. Cada script cria seus dados de teste e apaga no final.
 | `node scripts/e2e/conta-admin.mjs` | Nova senha, troca de senha, exportação LGPD, estorno pelo admin, auditoria, prévia de link |
 | `node scripts/e2e/conta-historico.mjs` | Área do cliente: próximos e passados, pedidos não pagos escondidos, páginas de pedidos, histórico de transferências, dados do comprovante |
 | `node scripts/e2e/cancelamento.mjs` | Pedido de cancelamento: pedir, desistir, recusar com resposta, aprovar com estorno, e-mails, casos em que não dá (ingresso usado, transferido, evento começou) |
+| `node scripts/e2e/evento-cancelado.mjs` | Cancelamento de evento: vendas param, todos reembolsados em segundo plano, e-mails, Pix pago depois estornado sozinho; aviso à equipe e monitor de operação |
 | `node scripts/e2e/portaria-offline.mjs` | Portaria sem internet: lista sem códigos, validação no aparelho, envio depois, ingresso que passou em duas portarias |
 | `node scripts/e2e/carga.mjs` | 150 compras simultâneas por 40 ingressos (não pode vender a mais) e tempo de resposta da página do evento |
+
+No GitHub, os mesmos testes rodam sozinhos a cada push (`.github/workflows/ci.yml`): formatação, testes do Go, tipos e build do site, e todos os roteiros acima com banco, API e Mailpit de verdade. O resultado aparece na aba **Actions** do repositório e ao lado de cada commit.
 
 ## Pagamento
 
@@ -94,13 +97,32 @@ Rotas: `GET /api/organizers/{id}/events/{eventID}/door/manifest` e `POST …/doo
 
 ## Administrador da plataforma
 
-O painel em `/admin` (produtores, eventos, pedidos e estornos, auditoria) só aparece para contas marcadas como administrador. Para marcar uma conta já cadastrada:
+O painel em `/admin` (produtores, eventos, pedidos e estornos, cancelamentos, auditoria, operação e alertas) só aparece para contas marcadas como administrador. Para marcar uma conta já cadastrada:
 
 ```powershell
 docker compose exec api go run ./cmd/api make-admin email@da-conta.com
 ```
 
 Para retirar o acesso, troque `make-admin` por `remove-admin`. Em produção o comando é `docker compose -f docker-compose.prod.yml exec api api make-admin email@da-conta.com`.
+
+## Cancelar um evento
+
+Em **Meus eventos → (evento)**, no fim da página: "Quero cancelar este evento". Pede o motivo e o nome do evento para confirmar. Na hora:
+
+- O evento sai da vitrine e para de vender. A página do evento continua no ar por 30 dias com o aviso de cancelamento e o motivo.
+- Pix gerados e ainda não pagos são cancelados. Se alguém pagar mesmo assim, o pagamento é estornado sozinho, sem emitir ingresso.
+- Transferências abertas são canceladas; pedidos de cancelamento abertos ficam resolvidos.
+- Cada compra paga é estornada numa tarefa em segundo plano, **com a taxa de serviço**, e o comprador recebe e-mail com o motivo e o valor. O produtor acompanha o andamento na mesma tela.
+- Se o meio de pagamento recusar um estorno várias vezes, ele aparece em Administração → Operação ("Tentar de novo") e a equipe recebe alerta.
+
+Não dá para desfazer. Evento adiado não se cancela: troque a data.
+
+## Monitoramento
+
+Dois níveis:
+
+1. **Dentro do sistema (já funciona):** a cada 5 minutos a API confere tarefas que desistiram (e-mail que não saiu, estorno recusado), fila parada, avisos do gateway sem processar, pagamentos esperando estorno, pedidos de cancelamento sem resposta há 2 dias e, com o Asaas, cobranças sem nenhum aviso de pagamento chegando. Quando algo aparece ou piora, manda e-mail para `ALERT_EMAIL` (ou para os administradores da plataforma). O mesmo aviso não se repete por 12 horas, a não ser que piore. Em **Administração → Operação** dá para ver tudo e "Conferir e alertar agora". A equipe também recebe e-mail a cada pedido de cancelamento novo.
+2. **De fora (configurar no lançamento):** se o servidor inteiro cair, a API não consegue avisar. Cadastre `https://seu-dominio/api/health` num monitor externo gratuito (UptimeRobot, Better Stack ou Healthchecks.io), conferindo a cada 5 minutos e avisando por e-mail ou celular. A rota responde 200 quando a API e o banco estão no ar e 503 quando o banco caiu.
 
 ## Publicar na VPS
 
@@ -128,7 +150,7 @@ Atualizações seguintes: `scripts/deploy.sh`.
 | `/ingressos/evento/:eventId` | Comprador | Todos os ingressos válidos de um evento, um QR Code por vez (Anterior/Próximo) para mostrar na entrada |
 | `/promoter` | Promoter | Links, vendas e comissões |
 | `/produtor` | Produtor | Cadastro, situação e eventos |
-| `/produtor/eventos/:id` | Produtor (admin) | Dados do evento, ingressos, lotes, cupons, publicação |
+| `/produtor/eventos/:id` | Produtor (admin) | Dados do evento, ingressos, lotes, cupons, publicação, cancelar o evento (com reembolso de todos) |
 | `/produtor/eventos/:id/vendas` | Produtor (admin, financeiro) | Vendas por lote e por dia, pedidos, planilha |
 | `/produtor/financeiro`, `/produtor/promoters`, `/produtor/equipe` | Produtor | Resumo financeiro, promoters, equipe e papéis |
 | `/portaria` | Produtor (admin, portaria) | Leitor de QR Code pela câmera ou código digitado; funciona sem internet (ver abaixo) |

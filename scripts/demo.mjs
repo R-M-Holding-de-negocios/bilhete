@@ -145,6 +145,11 @@ await must(
   "pedir cancelamento",
 );
 
+// Um evento cancelado pelo produtor: a compra da Maria é reembolsada em segundo plano.
+const luau = await evento("Luau na Lagoa", "Lagoa Grande", 15, [["Pista", 2500]]);
+await comprar(maria, luau, { Pista: 2 });
+await must(carlos.call("POST", `/organizers/${org}/events/${luau.id}/cancel`, { reason: "Previsão de chuva forte no fim de semana." }), "cancelar evento");
+
 // Move os eventos passados para trás no tempo.
 for (const ev of [festival, samba]) {
   sql(

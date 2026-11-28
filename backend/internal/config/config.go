@@ -34,6 +34,10 @@ type Config struct {
 	SMTPUser     string
 	SMTPPassword string
 	MailFrom     string
+
+	// Alertas de operação e avisos para a equipe (pedido de cancelamento novo). Vazio: vão para os
+	// administradores da plataforma.
+	AlertEmails []string
 }
 
 func (c Config) IsProd() bool { return c.Env == "prod" }
@@ -76,6 +80,11 @@ func Load() (Config, error) {
 	c.SMTPUser = os.Getenv("SMTP_USER")
 	c.SMTPPassword = os.Getenv("SMTP_PASSWORD")
 	c.MailFrom = getenv("MAIL_FROM", "Ticket Foco <ingressos@ticketfoco.com>")
+	for _, e := range strings.Split(os.Getenv("ALERT_EMAIL"), ",") {
+		if e = strings.TrimSpace(e); e != "" {
+			c.AlertEmails = append(c.AlertEmails, e)
+		}
+	}
 	if c.SMTPPort, err = strconv.Atoi(getenv("SMTP_PORT", "587")); err != nil || c.SMTPPort < 1 || c.SMTPPort > 65535 {
 		return c, errors.New("SMTP_PORT inválida")
 	}

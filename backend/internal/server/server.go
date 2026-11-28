@@ -19,6 +19,7 @@ import (
 	"ticketfoco/internal/httpx"
 	"ticketfoco/internal/jobs"
 	"ticketfoco/internal/mail"
+	"ticketfoco/internal/monitor"
 	"ticketfoco/internal/order"
 	"ticketfoco/internal/organizer"
 	"ticketfoco/internal/payments"
@@ -60,8 +61,14 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 	worker.Handle(ticket.JobTransferOffer, mailer.SendTransferOffer)
 	worker.Handle(ticket.JobTransferAccepted, mailer.SendTransferAccepted)
 	worker.Handle(auth.JobPasswordResetEmail, auth.ResetMailer{Pool: pool, Sender: sender, AppOrigin: cfg.AppOrigin}.Send)
-	worker.Handle(admin.JobRefundDecided, admin.RefundMailer{Pool: pool, Sender: sender, AppOrigin: cfg.AppOrigin}.Send)
+	refundMailer := admin.RefundMailer{Pool: pool, Sender: sender, AppOrigin: cfg.AppOrigin, TeamTo: cfg.AlertEmails}
+	worker.Handle(admin.JobRefundNew, refundMailer.SendNew)
+	worker.Handle(admin.JobRefundDecided, refundMailer.Send)
+	worker.Handle(admin.JobEventCancelledEmail, refundMailer.SendEventCancelled)
+	worker.Handle(order.JobEventCancelRefund, adminH.RefundCancelledOrder)
 	go worker.Run(ctx)
+	mon := monitor.Monitor{Pool: pool, Sender: sender, To: cfg.AlertEmails, AppOrigin: cfg.AppOrigin, Gateway: gw.Name(), Every: 5 * time.Minute}
+	go mon.Run(ctx)
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
@@ -158,6 +165,7 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 					r.Put("/events/{eventID}", eventH.Update)
 					r.Post("/events/{eventID}/publish", eventH.Publish)
 					r.Post("/events/{eventID}/unpublish", eventH.Unpublish)
+					r.With(httprate.LimitByIP(5, time.Minute)).Post("/events/{eventID}/cancel", adminH.CancelEvent)
 					r.Post("/events/{eventID}/ticket-types", eventH.CreateTicketType)
 
 					r.Put("/ticket-types/{ticketTypeID}", eventH.UpdateTicketType)
@@ -186,6 +194,7 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 					r.Get("/events", eventH.List)
 					r.Get("/events/{eventID}", eventH.Get)
 					r.Get("/events/{eventID}/sales", reportH.Sales)
+					r.Get("/events/{eventID}/cancellation", adminH.CancelStatusHandler)
 					r.Get("/events/{eventID}/orders", reportH.Orders)
 					r.Get("/events/{eventID}/orders.csv", reportH.OrdersCSV)
 					r.Get("/finance", reportH.Finance)
@@ -221,6 +230,8 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 			r.Get("/audit", adminH.Audit)
 			r.Get("/health", adminH.Health)
 			r.Post("/jobs/{jobID}/retry", adminH.RetryJob)
+			r.Get("/monitor", mon.Status)
+			r.Post("/monitor/run", mon.RunNow)
 		})
 
 		r.NotFound(func(w http.ResponseWriter, r *http.Request) {

@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"ticketfoco/internal/jobs"
 )
 
 // Resultado da confirmação de um pagamento.
@@ -28,14 +30,33 @@ func (s *Store) ConfirmPayment(ctx context.Context, orderID string) (ConfirmResu
 	}
 	defer tx.Rollback(ctx)
 
-	var status string
+	var status, eventStatus string
 	var couponID *string
-	err = tx.QueryRow(ctx, `SELECT status, coupon_id FROM orders WHERE id = $1 FOR UPDATE`, orderID).Scan(&status, &couponID)
+	err = tx.QueryRow(ctx,
+		`SELECT o.status, o.coupon_id, e.status FROM orders o JOIN events e ON e.id = o.event_id WHERE o.id = $1 FOR UPDATE OF o`,
+		orderID).Scan(&status, &couponID, &eventStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotFound
 	}
 	if err != nil {
 		return "", err
+	}
+
+	// Evento cancelado: o dinheiro entrou, mas não há mais evento. Nada de ingresso; estorno automático.
+	if eventStatus == "cancelled" && (status == "pending" || status == "expired" || status == "cancelled") {
+		if status == "pending" {
+			if err := release(ctx, tx, orderID); err != nil {
+				return "", err
+			}
+		}
+		if _, err := tx.Exec(ctx,
+			`UPDATE orders SET status = 'needs_refund', paid_at = now(), updated_at = now() WHERE id = $1`, orderID); err != nil {
+			return "", err
+		}
+		if err := jobs.Enqueue(ctx, tx, JobEventCancelRefund, map[string]string{"order_id": orderID}); err != nil {
+			return "", err
+		}
+		return ConfirmNeedsRefund, tx.Commit(ctx)
 	}
 
 	result := ConfirmIssued

@@ -35,6 +35,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-Ticket Foco <ingressos@ticketfoco.com>}
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
     volumes:
       - uploads:/data/uploads
     depends_on:

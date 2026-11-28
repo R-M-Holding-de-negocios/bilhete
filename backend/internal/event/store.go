@@ -35,7 +35,8 @@ type Event struct {
 	Status      string     `json:"status"`
 	CreatedAt   time.Time  `json:"created_at"`
 	// Transferência de ingresso bloqueada a partir de tantos minutos antes do início.
-	TransferCutoffMinutes int `json:"transfer_cutoff_minutes"`
+	TransferCutoffMinutes int    `json:"transfer_cutoff_minutes"`
+	CancelReason          string `json:"cancel_reason"` // preenchido quando status = cancelled
 
 	// Preenchidos conforme a consulta.
 	OrganizerName string       `json:"organizer_name,omitempty"`
@@ -88,11 +89,13 @@ type LotInput struct {
 }
 
 const eventCols = `e.id, e.organizer_id, e.slug, e.title, e.description, e.venue_name, e.address,
-	e.city, e.state, e.starts_at, e.ends_at, e.cover_image, e.fee_payer, e.status, e.created_at, e.transfer_cutoff_minutes`
+	e.city, e.state, e.starts_at, e.ends_at, e.cover_image, e.fee_payer, e.status, e.created_at, e.transfer_cutoff_minutes,
+	e.cancel_reason`
 
 func scanEvent(row pgx.Row, e *Event, extra ...any) error {
 	dest := append([]any{&e.ID, &e.OrganizerID, &e.Slug, &e.Title, &e.Description, &e.VenueName, &e.Address,
-		&e.City, &e.State, &e.StartsAt, &e.EndsAt, &e.CoverImage, &e.FeePayer, &e.Status, &e.CreatedAt, &e.TransferCutoffMinutes}, extra...)
+		&e.City, &e.State, &e.StartsAt, &e.EndsAt, &e.CoverImage, &e.FeePayer, &e.Status, &e.CreatedAt, &e.TransferCutoffMinutes,
+		&e.CancelReason}, extra...)
 	err := row.Scan(dest...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
@@ -149,7 +152,7 @@ func (s *Store) Update(ctx context.Context, organizerID, eventID string, in Even
 		 SET title = $3, description = $4, venue_name = $5, address = $6, city = $7, state = $8,
 		     starts_at = $9, ends_at = $10, cover_image = $11, fee_payer = $12, transfer_cutoff_minutes = $13,
 		     updated_at = now()
-		 WHERE e.id = $1 AND e.organizer_id = $2 RETURNING `+eventCols,
+		 WHERE e.id = $1 AND e.organizer_id = $2 AND e.status <> 'cancelled' RETURNING `+eventCols,
 		eventID, organizerID, in.Title, in.Description, in.VenueName, in.Address, in.City, in.State,
 		in.StartsAt, in.EndsAt, in.CoverImage, in.FeePayer, in.TransferCutoffMinutes), &e)
 	return e, err
@@ -432,7 +435,8 @@ func (s *Store) PublicGet(ctx context.Context, slug string) (Event, error) {
 	if err := scanEvent(s.pool.QueryRow(ctx,
 		`SELECT `+eventCols+`, o.name
 		 FROM events e JOIN organizers o ON o.id = e.organizer_id
-		 WHERE e.slug = $1 AND `+publicFilter, slug), &e, &e.OrganizerName); err != nil {
+		 WHERE e.slug = $1 AND (`+publicFilter+` OR (e.status = 'cancelled' AND e.starts_at > now() - interval '30 days'))`,
+		slug), &e, &e.OrganizerName); err != nil {
 		return Event{}, err
 	}
 	var err error

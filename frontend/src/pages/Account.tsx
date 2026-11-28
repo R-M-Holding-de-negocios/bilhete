@@ -19,6 +19,8 @@ export function groupTickets(tickets: UserTicket[]): { upcoming: EventGroup[]; p
     g.tickets.push(t);
     byEvent.set(t.event.id, g);
   }
+  // Ingresso cancelado (estorno ou evento cancelado) vai para o histórico, mesmo que a data ainda não tenha chegado.
+  for (const g of byEvent.values()) if (g.tickets.every((t) => t.status === "cancelled")) g.past = true;
   const groups = [...byEvent.values()];
   const at = (g: EventGroup) => new Date(g.event.starts_at).getTime();
   return {
@@ -187,7 +189,12 @@ function EventTickets({ group: g, outgoing }: { group: EventGroup; outgoing: Tra
         {g.tickets.map((t) => {
           const pending = outgoing.find((x) => x.ticket_id === t.id);
           // Ingresso de evento passado que não foi usado: não vale mais, mas não foi "cancelado".
-          const label = g.past && t.status === "valid" ? { tone: "gray" as const, label: "Não utilizado" } : ticketStatus[t.status];
+          const label =
+            t.status === "cancelled"
+              ? { tone: "red" as const, label: t.event_cancelled ? "Evento cancelado · reembolsado" : "Reembolsado" }
+              : g.past && t.status === "valid"
+                ? { tone: "gray" as const, label: "Não utilizado" }
+                : ticketStatus[t.status];
           return (
             <li key={t.id}>
               <Link to={`/ingressos/${t.id}`} className="-mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 hover:bg-zinc-50">

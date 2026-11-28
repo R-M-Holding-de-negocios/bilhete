@@ -11,7 +11,8 @@ export function EventPage() {
     // "Não encontrado" é uma resposta válida, diferente de erro de conexão.
     () =>
       api.publicEvent(slug).catch((e) => {
-        if (e instanceof ApiError && e.status === 404) return { event: null, ticket_types: [] };
+        if (e instanceof ApiError && e.status === 404)
+          return { event: null, ticket_types: [] };
         throw e;
       }),
     [slug],
@@ -22,7 +23,8 @@ export function EventPage() {
   const promoterCode = params.get("p");
   const eventId = data?.event?.id;
   useEffect(() => {
-    if (eventId && promoterCode && /^[a-z0-9-]{3,30}$/i.test(promoterCode)) rememberPromoter(eventId, promoterCode.toLowerCase());
+    if (eventId && promoterCode && /^[a-z0-9-]{3,30}$/i.test(promoterCode))
+      rememberPromoter(eventId, promoterCode.toLowerCase());
   }, [eventId, promoterCode]);
 
   const title = data?.event?.title;
@@ -45,13 +47,38 @@ export function EventPage() {
   return (
     <article className="page">
       {event.cover_image ? (
-        <img src={event.cover_image} alt="" className="aspect-video max-h-96 w-full rounded-2xl object-cover" />
+        <img
+          src={event.cover_image}
+          alt=""
+          className="aspect-video max-h-96 w-full rounded-2xl object-cover"
+        />
       ) : null}
 
       <div className="mt-6 grid gap-8 lg:grid-cols-5">
         <div className="lg:col-span-3">
-          <h1 className="text-3xl font-bold tracking-tight">{event.title}</h1>
-          <p className="mt-1 text-sm text-zinc-600">Organizado por {event.organizer_name}</p>
+          {event.status === "cancelled" ? (
+            <div
+              role="alert"
+              className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-900"
+            >
+              <p className="font-semibold">Este evento foi cancelado</p>
+              <p className="mt-1 text-sm">
+                Motivo informado pelo produtor: {event.cancel_reason}
+              </p>
+              <p className="mt-1 text-sm">
+                Quem comprou recebe o valor de volta automaticamente, com a taxa
+                de serviço, e um e-mail de confirmação.
+              </p>
+            </div>
+          ) : null}
+          <h1
+            className={`text-3xl font-bold tracking-tight ${event.status === "cancelled" ? "text-zinc-500 line-through" : ""}`}
+          >
+            {event.title}
+          </h1>
+          <p className="mt-1 text-sm text-zinc-600">
+            Organizado por {event.organizer_name}
+          </p>
 
           <dl className="mt-6 space-y-4">
             <div>
@@ -68,7 +95,12 @@ export function EventPage() {
                 {event.address} · {event.city} - {event.state}
               </dd>
               <dd>
-                <a href={mapsUrl} target="_blank" rel="noreferrer" className="text-sm font-medium text-brand-600 hover:underline">
+                <a
+                  href={mapsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm font-medium text-brand-600 hover:underline"
+                >
                   Ver no mapa
                 </a>
               </dd>
@@ -77,18 +109,26 @@ export function EventPage() {
 
           {event.description ? (
             <>
-              <h2 className="mt-8 text-lg font-semibold tracking-tight">Sobre o evento</h2>
-              <p className="mt-2 leading-relaxed whitespace-pre-line text-zinc-800">{event.description}</p>
+              <h2 className="mt-8 text-lg font-semibold tracking-tight">
+                Sobre o evento
+              </h2>
+              <p className="mt-2 leading-relaxed whitespace-pre-line text-zinc-800">
+                {event.description}
+              </p>
             </>
           ) : null}
         </div>
 
-        <aside className="lg:col-span-2">
-          <div className="card p-5 lg:sticky lg:top-6">
-            <h2 className="text-lg font-semibold tracking-tight">Ingressos</h2>
-            <Cart event={event} types={ticket_types} />
-          </div>
-        </aside>
+        {event.status !== "cancelled" ? (
+          <aside className="lg:col-span-2">
+            <div className="card p-5 lg:sticky lg:top-6">
+              <h2 className="text-lg font-semibold tracking-tight">
+                Ingressos
+              </h2>
+              <Cart event={event} types={ticket_types} />
+            </div>
+          </aside>
+        ) : null}
       </div>
     </article>
   );
@@ -97,8 +137,12 @@ export function EventPage() {
 function Missing() {
   return (
     <div className="page py-24 text-center">
-      <h1 className="text-2xl font-bold tracking-tight">Evento não encontrado</h1>
-      <p className="mt-2 text-zinc-600">Ele pode ter terminado ou saído do ar.</p>
+      <h1 className="text-2xl font-bold tracking-tight">
+        Evento não encontrado
+      </h1>
+      <p className="mt-2 text-zinc-600">
+        Ele pode ter terminado ou saído do ar.
+      </p>
       <Link to="/" className="btn-primary mt-6">
         Ver outros eventos
       </Link>

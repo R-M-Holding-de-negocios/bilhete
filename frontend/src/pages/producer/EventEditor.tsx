@@ -7,6 +7,7 @@ import { fromLocalInput, toLocalInput } from "../../lib/format";
 import { eventStatusBadge } from "./ProducerHome";
 import { Coupons } from "./Coupons";
 import { Tickets } from "./Tickets";
+import { CancelEvent } from "./CancelEvent";
 
 export function EventEditor() {
   const { id } = useParams();
@@ -37,6 +38,9 @@ export function EventEditor() {
         <>
           <Tickets orgId={orgId} eventId={event.id} ticketTypes={event.ticket_types ?? []} onChange={reload} />
           <Coupons orgId={orgId} eventId={event.id} />
+          {event.status === "published" || event.status === "cancelled" ? (
+            <CancelEvent orgId={orgId} event={event} onChange={reload} />
+          ) : null}
         </>
       ) : (
         <p className="mt-6 text-sm text-zinc-600">Depois de salvar, você cadastra os ingressos e os lotes.</p>
@@ -92,6 +96,12 @@ function Header({ orgId, event, onChange }: { orgId: string; event: EventItem; o
           </div>
         ) : null}
       </div>
+      {event.status === "cancelled" ? (
+        <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          Evento cancelado. Motivo: {event.cancel_reason}. As vendas pararam e quem comprou está sendo reembolsado (veja o
+          andamento no fim da página).
+        </p>
+      ) : null}
       {event.status === "suspended" ? (
         <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
           Este evento foi suspenso pela administração do Ticket Foco e não aparece para o público. Fale com nosso
