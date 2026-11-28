@@ -1,5 +1,5 @@
 // Área do cliente: próximos x passados, pedidos não pagos escondidos, páginas de pedidos,
-// histórico de transferências e dados para o comprovante.
+// histórico de transferências, dados para o comprovante e conta trocada em outra aba.
 // Uso: node scripts/e2e/conta-historico.mjs
 import { check, cleanup, email, fail, finish, setupEvent, sql, user } from "./lib.mjs";
 
@@ -39,9 +39,9 @@ try {
   const full = (await ana.call("GET", `/orders/${paid.id}`)).data.order;
   check("pedido traz quem vendeu, sem CPF de pessoa física", [full.seller?.name.length > 0, full.seller?.cnpj, full.seller?.legal_name], [true, "", ""]);
   check("lista não traz quem vendeu", p1.orders[0].seller, undefined);
-  sql(`update organizers set document_type='cnpj', document='11222333000181', legal_name='Produtora Teste LTDA' where id='${org}'`);
+  sql(`update organizers set document_type='cnpj', document='11444777000161', legal_name='Produtora Teste LTDA' where id='${org}'`);
   const withCnpj = (await ana.call("GET", `/orders/${paid.id}`)).data.order.seller;
-  check("produtor com CNPJ aparece no comprovante", [withCnpj.cnpj, withCnpj.legal_name], ["11222333000181", "Produtora Teste LTDA"]);
+  check("produtor com CNPJ aparece no comprovante", [withCnpj.cnpj, withCnpj.legal_name], ["11444777000161", "Produtora Teste LTDA"]);
   check("outra pessoa não abre o pedido", (await bia.call("GET", `/orders/${paid.id}`)).status, 404);
 
   // ---------- Próximos e passados ----------
@@ -76,6 +76,16 @@ try {
   const histBia = (await bia.call("GET", "/transfers?history=1")).data.transfers;
   check("quem recebeu vê de quem veio", histBia.map((x) => [x.direction, x.status, x.other_name, x.other_email]), [["in", "accepted", "Teste ana", ""]]);
   check("ingresso sai de Meus ingressos de quem passou", (await ana.call("GET", "/tickets")).data.tickets.some((t) => t.id === ta.id), false);
+
+  // ---------- Conta trocada em outra aba ----------
+  // O cookie é da Bia, mas a aba ainda acha que é a Ana: nada pode ser feito na conta errada.
+  const asAna = { "X-Account": ana.user.id };
+  const stale = await bia.call("POST", "/orders/", { event_id: ev.id, items: [{ lot_id: lotId, quantity: 1 }], coupon_code: "" }, asAna);
+  check("compra com a conta trocada é recusada", [stale.status, stale.data.error?.code], [409, "session_changed"]);
+  check("nenhum pedido criado para a Bia", sql(`select count(*) from orders o join users u on u.id=o.user_id where u.email='${email("bia")}'`), "0");
+  check("leitura também avisa", (await bia.call("GET", "/tickets", undefined, asAna)).status, 409);
+  check("conta certa passa", (await bia.call("GET", "/tickets", undefined, { "X-Account": bia.user.id })).status, 200);
+  check("sem o cabeçalho continua como antes", (await bia.call("GET", "/tickets")).status, 200);
 } catch (e) {
   fail(e);
 } finally {

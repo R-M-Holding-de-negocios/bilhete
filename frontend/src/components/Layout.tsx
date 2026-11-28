@@ -1,5 +1,17 @@
+import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
-import { useAuth } from "../lib/auth";
+import { SWITCHED, useAuth } from "../lib/auth";
+
+/** Lê (uma vez) se esta aba foi recarregada porque outra aba trocou de conta. */
+function takeSwitched(): boolean {
+  try {
+    const v = sessionStorage.getItem(SWITCHED) === "1";
+    sessionStorage.removeItem(SWITCHED);
+    return v;
+  } catch {
+    return false;
+  }
+}
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   `rounded-lg px-3 py-2 font-medium hover:bg-zinc-100 ${isActive ? "text-brand-700" : "text-zinc-700"}`;
@@ -7,6 +19,7 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
 export function Layout() {
   const { user, loading, logout } = useAuth();
   const navigate = useNavigate();
+  const [switched, setSwitched] = useState(takeSwitched);
 
   async function handleLogout() {
     await logout();
@@ -51,6 +64,26 @@ export function Layout() {
           </nav>
         </div>
       </header>
+
+      {switched && !loading ? (
+        <div role="status" className="border-b border-amber-200 bg-amber-50 print:hidden">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm text-amber-900">
+            <p>
+              {user ? (
+                <>
+                  Você entrou com outra conta em outra aba. Esta aba agora está como <strong>{user.name}</strong> ({user.email}).
+                </>
+              ) : (
+                "Você saiu da conta em outra aba."
+              )}{" "}
+              O navegador guarda uma conta por vez; para usar duas ao mesmo tempo, abra uma janela anônima.
+            </p>
+            <button onClick={() => setSwitched(false)} className="cursor-pointer font-medium underline">
+              Entendi
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <main className="flex-1">
         <Outlet />

@@ -144,6 +144,9 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 }
 
 // RequireUser exige sessão válida e coloca o usuário no contexto da requisição.
+// AccountHeader leva o id da conta que a página acha que está conectada.
+const AccountHeader = "X-Account"
+
 func (h *Handler) RequireUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, err := r.Cookie(cookieName)
@@ -159,6 +162,14 @@ func (h *Handler) RequireUser(next http.Handler) http.Handler {
 		}
 		if err != nil {
 			h.internalError(w, "validar sessão", err)
+			return
+		}
+		// O cookie de sessão vale para todas as abas do navegador. Se a pessoa entrou com outra conta em
+		// outra aba, esta aba ainda pensa que é a conta antiga: o site manda qual conta espera
+		// (X-Account) e recusamos, para nada ser comprado ou transferido na conta errada.
+		if want := r.Header.Get(AccountHeader); want != "" && want != user.ID {
+			httpx.Error(w, http.StatusConflict, "session_changed",
+				"Você entrou com outra conta em outra aba. Esta página foi atualizada para a conta atual; confira e tente de novo.")
 			return
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey{}, user)))

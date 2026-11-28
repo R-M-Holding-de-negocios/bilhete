@@ -329,10 +329,21 @@ export class ApiError extends Error {
   }
 }
 
+// Conta que esta aba acha que está conectada. O servidor recusa a chamada (session_changed) se a sessão
+// do navegador for de outra conta (login com outra conta em outra aba).
+let account: string | null = null;
+let onSessionChanged: () => void = () => {};
+export function setAccount(id: string | null, onChanged: () => void) {
+  account = id;
+  onSessionChanged = onChanged;
+}
+
 async function send<T>(path: string, init: RequestInit): Promise<T> {
   let res: Response;
+  const headers = new Headers(init.headers);
+  if (account) headers.set("X-Account", account);
   try {
-    res = await fetch(`/api${path}`, { credentials: "same-origin", ...init });
+    res = await fetch(`/api${path}`, { credentials: "same-origin", ...init, headers });
   } catch {
     throw new ApiError(0, "network", "Sem conexão com o servidor. Verifique sua internet e tente de novo.");
   }
@@ -341,6 +352,7 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
 
   const data = await res.json().catch(() => null);
   if (!res.ok) {
+    if (data?.error?.code === "session_changed") onSessionChanged();
     if (res.status === 429) {
       throw new ApiError(429, "rate_limited", "Muitas tentativas. Aguarde um minuto e tente de novo.");
     }
