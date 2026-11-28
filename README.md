@@ -25,6 +25,8 @@ cd frontend; npm install; npm run dev
 
 Abra http://localhost:5173. A API fica em http://localhost:8080 e o banco em `localhost:5433`.
 
+Para ver as telas com dados (eventos futuros e passados, pedidos, transferência, entrada registrada), rode `node scripts/demo.mjs`. Ele mostra as contas de demonstração; rodar de novo recria só esses dados.
+
 Depois de alterar código Go, reinicie a API:
 
 ```powershell
