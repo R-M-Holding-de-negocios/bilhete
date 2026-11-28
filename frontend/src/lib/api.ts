@@ -122,7 +122,13 @@ export type EventSummary = {
 
 export type Ticket = { id: string; code: string; status: "valid" | "used" | "cancelled"; description: string };
 
-export type UserTicket = Ticket & { order_id: string; event: EventSummary };
+export type UserTicket = Ticket & {
+  order_id: string;
+  used_at: string | null;
+  /** O evento já terminou. */
+  past: boolean;
+  event: EventSummary;
+};
 
 export type OrderStatus = "pending" | "paid" | "expired" | "cancelled" | "refunded" | "needs_refund";
 
@@ -154,6 +160,8 @@ export type Order = {
   items?: OrderItem[];
   tickets?: Ticket[];
   payment?: Payment;
+  /** Quem vendeu (só no pedido aberto). CNPJ vazio quando o produtor é pessoa física. */
+  seller?: { name: string; legal_name: string; cnpj: string };
 };
 
 export type Coupon = {
@@ -266,7 +274,9 @@ export type Transfer = {
   event_title: string;
   event_starts_at: string;
   description: string;
+  status: "pending" | "accepted" | "cancelled";
   created_at: string;
+  resolved_at: string | null;
 };
 
 export type PromoterStats = {
@@ -377,7 +387,12 @@ export const api = {
     request<{ quote: Quote }>("POST", "/quote", { event_id, items, coupon_code }),
   createOrder: (event_id: string, items: CartItem[], coupon_code: string, promoter_code: string) =>
     request<{ order: Order }>("POST", "/orders/", { event_id, items, coupon_code, promoter_code }),
-  orders: () => request<{ orders: Order[] }>("GET", "/orders/"),
+  /** Uma página de "Meus pedidos". Sem all, os nunca pagos ficam de fora e vêm só contados em hidden. */
+  orders: (offset = 0, all = false) =>
+    request<{ orders: Order[]; has_more: boolean; hidden: number }>(
+      "GET",
+      `/orders/?offset=${offset}${all ? "&all=1" : ""}`,
+    ),
   order: (id: string) => request<{ order: Order }>("GET", `/orders/${id}`),
   cancelOrder: (id: string) => request<{ order: Order }>("POST", `/orders/${id}/cancel`),
   payOrder: (id: string, method: PaymentMethod, cpf: string) =>
@@ -443,7 +458,8 @@ export const api = {
   ticket: (id: string) => request<{ ticket: TicketView }>("GET", `/tickets/${id}`),
   offerTransfer: (ticketId: string, email: string) =>
     request<{ transfers: Transfer[] }>("POST", `/tickets/${ticketId}/transfer`, { email }),
-  transfers: () => request<{ transfers: Transfer[] }>("GET", "/transfers/"),
+  transfers: (history = false) =>
+    request<{ transfers: Transfer[] }>("GET", history ? "/transfers/?history=1" : "/transfers/"),
   acceptTransfer: (id: string) => request<{ ticket_id: string }>("POST", `/transfers/${id}/accept`),
   cancelTransfer: (id: string) => request<{ transfers: Transfer[] }>("POST", `/transfers/${id}/cancel`),
 

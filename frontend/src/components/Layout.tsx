@@ -15,7 +15,7 @@ export function Layout() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="border-b border-zinc-200 bg-white">
+      <header className="border-b border-zinc-200 bg-white print:hidden">
         <div className="mx-auto flex min-h-16 max-w-5xl flex-wrap items-center justify-between gap-x-4 px-4 py-2">
           <Link to="/" className="text-lg font-bold tracking-tight text-brand-600">
             Ticket Foco
@@ -56,7 +56,7 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-zinc-200 bg-white">
+      <footer className="border-t border-zinc-200 bg-white print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap justify-between gap-2 px-4 py-6 text-sm text-zinc-500">
           <span>Ticket Foco · Feira de Santana e região</span>
           <div className="flex flex-wrap gap-4">

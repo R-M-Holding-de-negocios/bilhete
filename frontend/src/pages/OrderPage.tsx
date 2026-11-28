@@ -73,6 +73,11 @@ export function OrderPage() {
             <dd>{order.total_cents === 0 ? "Gratuito" : money(order.total_cents)}</dd>
           </div>
         </dl>
+        {order.status === "paid" || order.status === "refunded" ? (
+          <Link to={`/pedidos/${order.id}/comprovante`} className="mt-4 inline-block text-sm font-medium text-brand-600 hover:underline">
+            Ver comprovante da compra
+          </Link>
+        ) : null}
       </div>
 
       {order.status === "pending" ? <Pending order={order} onChange={(o) => setData({ order: o })} /> : null}

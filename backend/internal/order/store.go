@@ -91,14 +91,27 @@ type Order struct {
 	Items         []Item       `json:"items,omitempty"`
 	Tickets       []Ticket     `json:"tickets,omitempty"`
 	Payment       *Payment     `json:"payment,omitempty"`
+	Seller        *Seller      `json:"seller,omitempty"` // só no pedido aberto (comprovante)
+}
+
+// Seller é quem vendeu, para o comprovante. CPF de produtor pessoa física não é mostrado (dado pessoal).
+type Seller struct {
+	Name      string `json:"name"`
+	LegalName string `json:"legal_name"`
+	CNPJ      string `json:"cnpj"`
 }
 
 // UserTicket é um ingresso na lista "Meus ingressos".
 type UserTicket struct {
 	Ticket
 	OrderID string       `json:"order_id"`
+	UsedAt  *time.Time   `json:"used_at"`
+	Past    bool         `json:"past"` // o evento já terminou
 	Event   EventSummary `json:"event"`
 }
+
+// OrdersPage é quantos pedidos a lista "Meus pedidos" traz por vez.
+const OrdersPage = 30
 
 type Store struct {
 	pool   *pgxpool.Pool
@@ -395,23 +408,39 @@ func scanOrder(row pgx.Row, o *Order) error {
 		&o.Event.ID, &o.Event.Slug, &o.Event.Title, &o.Event.VenueName, &o.Event.City, &o.Event.StartsAt)
 }
 
-func (s *Store) ListByUser(ctx context.Context, userID string) ([]Order, error) {
+// ListByUser devolve uma página dos pedidos do usuário, do mais novo ao mais antigo.
+// Sem all, esconde os que nunca foram pagos (prazo encerrado ou cancelados antes de pagar) e diz quantos são.
+func (s *Store) ListByUser(ctx context.Context, userID string, offset int, all bool) (list []Order, hasMore bool, hidden int, err error) {
+	if offset < 0 {
+		offset = 0
+	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+orderCols+` FROM orders o JOIN events e ON e.id = o.event_id
-		 WHERE o.user_id = $1 ORDER BY o.created_at DESC LIMIT 100`, userID)
+		 WHERE o.user_id = $1 AND ($2 OR o.status NOT IN ('expired', 'cancelled'))
+		 ORDER BY o.created_at DESC, o.id LIMIT $3 OFFSET $4`, userID, all, OrdersPage+1, offset)
 	if err != nil {
-		return nil, err
+		return nil, false, 0, err
 	}
 	defer rows.Close()
-	list := make([]Order, 0)
+	list = make([]Order, 0)
 	for rows.Next() {
 		var o Order
 		if err := scanOrder(rows, &o); err != nil {
-			return nil, err
+			return nil, false, 0, err
 		}
 		list = append(list, o)
 	}
-	return list, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, false, 0, err
+	}
+	if len(list) > OrdersPage {
+		list, hasMore = list[:OrdersPage], true
+	}
+	if !all {
+		err = s.pool.QueryRow(ctx,
+			`SELECT count(*) FROM orders WHERE user_id = $1 AND status IN ('expired', 'cancelled')`, userID).Scan(&hidden)
+	}
+	return list, hasMore, hidden, err
 }
 
 // Get devolve o pedido do usuário com itens e, se pago, os ingressos.
@@ -454,13 +483,23 @@ func (s *Store) Get(ctx context.Context, userID, orderID string) (Order, error) 
 	if err != nil {
 		return o, err
 	}
+	var seller Seller
+	if err := s.pool.QueryRow(ctx,
+		`SELECT g.name, CASE WHEN g.document_type = 'cnpj' THEN g.legal_name ELSE '' END,
+		        CASE WHEN g.document_type = 'cnpj' THEN g.document ELSE '' END
+		 FROM events e JOIN organizers g ON g.id = e.organizer_id WHERE e.id = $1`, o.Event.ID,
+	).Scan(&seller.Name, &seller.LegalName, &seller.CNPJ); err != nil {
+		return o, err
+	}
+	o.Seller = &seller
 	o.Payment, err = s.latestPayment(ctx, orderID)
 	return o, err
 }
 
 func (s *Store) TicketsByUser(ctx context.Context, userID string) ([]UserTicket, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT t.id, t.code, t.status, i.description, t.order_id,
+		`SELECT t.id, t.code, t.status, i.description, t.order_id, t.used_at,
+		        coalesce(e.ends_at, e.starts_at + interval '6 hours') < now(),
 		        e.id, e.slug, e.title, e.venue_name, e.city, e.starts_at
 		 FROM tickets t
 		 JOIN order_items i ON i.id = t.order_item_id
@@ -474,7 +513,7 @@ func (s *Store) TicketsByUser(ctx context.Context, userID string) ([]UserTicket,
 	list := make([]UserTicket, 0)
 	for rows.Next() {
 		var t UserTicket
-		if err := rows.Scan(&t.ID, &t.Code, &t.Status, &t.Description, &t.OrderID,
+		if err := rows.Scan(&t.ID, &t.Code, &t.Status, &t.Description, &t.OrderID, &t.UsedAt, &t.Past,
 			&t.Event.ID, &t.Event.Slug, &t.Event.Title, &t.Event.VenueName, &t.Event.City, &t.Event.StartsAt); err != nil {
 			return nil, err
 		}

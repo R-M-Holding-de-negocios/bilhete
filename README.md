@@ -57,6 +57,7 @@ Com a API rodando. Cada script cria seus dados de teste e apaga no final.
 | `node scripts/e2e/painel.mjs` | Papéis da equipe, vendas por lote, pedidos, planilha, financeiro |
 | `node scripts/e2e/promoter-transferencia.mjs` | Link do promoter, comissão, estorno da comissão, transferência com troca do QR e prazo |
 | `node scripts/e2e/conta-admin.mjs` | Nova senha, troca de senha, exportação LGPD, estorno pelo admin, auditoria, prévia de link |
+| `node scripts/e2e/conta-historico.mjs` | Área do cliente: próximos e passados, pedidos não pagos escondidos, páginas de pedidos, histórico de transferências, dados do comprovante |
 | `node scripts/e2e/portaria-offline.mjs` | Portaria sem internet: lista sem códigos, validação no aparelho, envio depois, ingresso que passou em duas portarias |
 | `node scripts/e2e/carga.mjs` | 150 compras simultâneas por 40 ingressos (não pode vender a mais) e tempo de resposta da página do evento |
 
@@ -116,9 +117,10 @@ Atualizações seguintes: `scripts/deploy.sh`.
 | `/` | Público | Vitrine com os próximos eventos |
 | `/e/:slug` | Público | Página do evento com ingressos e lotes (`?p=codigo` registra o promoter) |
 | `/cadastro`, `/entrar`, `/esqueci-senha` | Comprador | Conta e nova senha |
-| `/conta` | Comprador | Meus ingressos, meus pedidos e ingressos recebidos para aceitar |
+| `/conta` | Comprador | Próximo evento em destaque, ingressos por evento (abas Próximos/Passados), pedidos (não pagos escondidos, "ver mais"), histórico de entradas e transferências, ingressos recebidos para aceitar |
 | `/conta/dados` | Comprador | Trocar senha e baixar os dados pessoais (LGPD) |
 | `/pedidos/:id` | Comprador | Pedido: reserva, Pix/cartão, ingressos com QR Code |
+| `/pedidos/:id/comprovante` | Comprador | Comprovante da compra para imprimir ou salvar em PDF (não é nota fiscal) |
 | `/ingressos/:id` | Comprador | Um ingresso: QR Code e transferência |
 | `/promoter` | Promoter | Links, vendas e comissões |
 | `/produtor` | Produtor | Cadastro, situação e eventos |

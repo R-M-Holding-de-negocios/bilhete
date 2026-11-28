@@ -96,6 +96,7 @@ Registradas aqui para os sócios revisarem. Todas são fáceis de trocar depois.
 | D23 | Prévia de link: o Caddy reconhece os robôs de prévia (WhatsApp, Facebook/Instagram, X, Telegram...) pelo navegador informado e entrega uma página com título, data, local e capa | O site é uma SPA; robôs de prévia não executam JavaScript |
 | D24 | Áreas de produtor, portaria e administração são baixadas só quando abertas | O leitor de QR é pesado; quem só compra baixa ~90 KB (gzip) |
 | D25 | Portaria sem internet: a lista guarda só o resumo SHA-256 (24 caracteres) de cada código e o nome curto do titular; vale a primeira entrada; entrada feita sem internet com o ingresso já usado ou cancelado é registrada e mostrada como aviso, não desfeita | Ninguém consegue montar QR a partir da lista roubada; duplicidade entre portarias offline é inevitável sem rede, então o certo é tornar visível |
+| D26 | Área do cliente: evento "passado" é o que terminou (fim informado, ou 6 horas depois do início); pedidos nunca pagos (prazo encerrado ou cancelados) ficam escondidos atrás de um filtro; o comprovante mostra o produtor e, só quando é empresa, razão social e CNPJ — CPF de produtor pessoa física não aparece; o comprovante diz que não é nota fiscal | Mesma regra de fim de evento já usada na comissão; pedidos abandonados no Pix poluíam a lista; CPF é dado pessoal do produtor e o comprador não precisa dele |
 
 ## 1.6 Registro de travas
 
@@ -115,6 +116,7 @@ Nenhuma etapa travou. Limitações conhecidas:
 | E4 | Pronta (1edc6e1) — `scripts/e2e/promoter-transferencia.mjs` |
 | E5 | Pronta (8860af6) — `scripts/e2e/conta-admin.mjs`, `scripts/e2e/carga.mjs` |
 | E6 | Pronta — README, este plano e PENDENCIAS atualizados |
+| Extra | Portaria sem internet (3921c84) — `scripts/e2e/portaria-offline.mjs`; área do cliente com próximos/passados, histórico e comprovante — `scripts/e2e/conta-historico.mjs` |
 
 Critério de pronto (1.4): itens 1 a 8 cobertos pelos testes de ponta a ponta. Teste de carga local: 150 compras simultâneas por 40 ingressos venderam exatamente 40, sem erro; a página do evento respondeu a ~2.300 acessos por segundo (p95 de 21 ms).
 

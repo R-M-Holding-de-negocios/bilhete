@@ -231,37 +231,46 @@ func (h *Handler) Accept(w http.ResponseWriter, r *http.Request) {
 }
 
 type Transfer struct {
-	ID          string    `json:"id"`
-	TicketID    string    `json:"ticket_id"`
-	Direction   string    `json:"direction"` // in (para mim) ou out (eu ofereci)
-	OtherName   string    `json:"other_name"`
-	OtherEmail  string    `json:"other_email"`
-	EventTitle  string    `json:"event_title"`
-	EventStarts time.Time `json:"event_starts_at"`
-	Description string    `json:"description"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID          string     `json:"id"`
+	TicketID    string     `json:"ticket_id"`
+	Direction   string     `json:"direction"` // in (para mim) ou out (eu ofereci)
+	OtherName   string     `json:"other_name"`
+	OtherEmail  string     `json:"other_email"`
+	EventTitle  string     `json:"event_title"`
+	EventStarts time.Time  `json:"event_starts_at"`
+	Description string     `json:"description"`
+	Status      string     `json:"status"` // pending, accepted, cancelled
+	CreatedAt   time.Time  `json:"created_at"`
+	ResolvedAt  *time.Time `json:"resolved_at"`
 }
 
 // Transfers lista as transferências abertas: recebidas (pelo e-mail da conta) e oferecidas.
+// Com ?history=1, lista também as já aceitas ou canceladas (as 100 mais recentes), para o histórico da conta.
 func (h *Handler) Transfers(w http.ResponseWriter, r *http.Request) {
 	h.respondTransfers(w, r, http.StatusOK)
 }
 
 func (h *Handler) respondTransfers(w http.ResponseWriter, r *http.Request, status int) {
 	user, _ := auth.UserFromContext(r.Context())
+	history := r.URL.Query().Get("history") == "1"
+	// Recebidas: abertas pelo e-mail da conta; no histórico, só as que esta conta aceitou
+	// (uma oferta cancelada para o e-mail não interessa a quem nunca a viu aceita).
 	rows, err := h.pool.Query(r.Context(),
 		`SELECT tr.id, tr.ticket_id,
 		        CASE WHEN tr.from_user_id = $1 THEN 'out' ELSE 'in' END,
-		        CASE WHEN tr.from_user_id = $1 THEN '' ELSE fu.name END,
+		        CASE WHEN tr.from_user_id = $1 THEN coalesce(tu.name, '') ELSE fu.name END,
 		        CASE WHEN tr.from_user_id = $1 THEN tr.to_email::text ELSE '' END,
-		        e.title, e.starts_at, i.description, tr.created_at
+		        e.title, e.starts_at, i.description, tr.status, tr.created_at, tr.resolved_at
 		 FROM ticket_transfers tr
 		 JOIN tickets t ON t.id = tr.ticket_id
 		 JOIN events e ON e.id = t.event_id
 		 JOIN order_items i ON i.id = t.order_item_id
 		 JOIN users fu ON fu.id = tr.from_user_id
-		 WHERE tr.status = 'pending' AND (tr.from_user_id = $1 OR tr.to_email = $2)
-		 ORDER BY tr.created_at DESC`, user.ID, user.Email)
+		 LEFT JOIN users tu ON tu.id = tr.to_user_id
+		 WHERE (tr.status = 'pending' AND (tr.from_user_id = $1 OR tr.to_email = $2))
+		    OR ($3 AND tr.status <> 'pending' AND (tr.from_user_id = $1 OR (tr.status = 'accepted' AND tr.to_user_id = $1)))
+		 ORDER BY coalesce(tr.resolved_at, tr.created_at) DESC
+		 LIMIT 100`, user.ID, user.Email, history)
 	if err != nil {
 		httpx.Internal(w, "listar transferências", err)
 		return
@@ -269,7 +278,7 @@ func (h *Handler) respondTransfers(w http.ResponseWriter, r *http.Request, statu
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Transfer, error) {
 		var t Transfer
 		return t, row.Scan(&t.ID, &t.TicketID, &t.Direction, &t.OtherName, &t.OtherEmail, &t.EventTitle, &t.EventStarts,
-			&t.Description, &t.CreatedAt)
+			&t.Description, &t.Status, &t.CreatedAt, &t.ResolvedAt)
 	})
 	if err != nil {
 		httpx.Internal(w, "listar transferências", err)

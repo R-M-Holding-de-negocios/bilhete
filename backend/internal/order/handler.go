@@ -4,6 +4,7 @@ package order
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -153,12 +154,14 @@ func (h *Handler) respondOrder(w http.ResponseWriter, r *http.Request, userID, o
 
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	user, _ := auth.UserFromContext(r.Context())
-	list, err := h.store.ListByUser(r.Context(), user.ID)
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	all := r.URL.Query().Get("all") == "1"
+	list, hasMore, hidden, err := h.store.ListByUser(r.Context(), user.ID, offset, all)
 	if err != nil {
 		h.fail(w, "listar pedidos", err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{"orders": list})
+	httpx.JSON(w, http.StatusOK, map[string]any{"orders": list, "has_more": hasMore, "hidden": hidden})
 }
 
 func (h *Handler) Cancel(w http.ResponseWriter, r *http.Request) {
