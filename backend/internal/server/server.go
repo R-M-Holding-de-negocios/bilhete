@@ -60,6 +60,7 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 	worker.Handle(ticket.JobTransferOffer, mailer.SendTransferOffer)
 	worker.Handle(ticket.JobTransferAccepted, mailer.SendTransferAccepted)
 	worker.Handle(auth.JobPasswordResetEmail, auth.ResetMailer{Pool: pool, Sender: sender, AppOrigin: cfg.AppOrigin}.Send)
+	worker.Handle(admin.JobRefundDecided, admin.RefundMailer{Pool: pool, Sender: sender, AppOrigin: cfg.AppOrigin}.Send)
 	go worker.Run(ctx)
 
 	r := chi.NewRouter()
@@ -118,6 +119,8 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 			r.Get("/{orderID}", orderH.Get)
 			r.Post("/{orderID}/cancel", orderH.Cancel)
 			r.With(httprate.LimitByIP(20, time.Minute)).Post("/{orderID}/pay", orderH.Pay)
+			r.With(httprate.LimitByIP(10, time.Minute)).Post("/{orderID}/refund-request", adminH.RequestRefund)
+			r.Post("/{orderID}/refund-request/withdraw", adminH.WithdrawRefund)
 			if gw.Name() == "fake" {
 				r.Post("/{orderID}/dev-pay", orderH.DevPay)
 			}
@@ -211,6 +214,9 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (http.Handl
 			r.Post("/events/{eventID}/restore", eventH.AdminRestore)
 			r.Get("/orders", adminH.Orders)
 			r.Post("/orders/{orderID}/refund", adminH.Refund)
+			r.Get("/refund-requests", adminH.RefundRequests)
+			r.Post("/refund-requests/{requestID}/approve", adminH.ApproveRefund)
+			r.Post("/refund-requests/{requestID}/reject", adminH.RejectRefund)
 			r.Get("/users", adminH.Users)
 			r.Get("/audit", adminH.Audit)
 			r.Get("/health", adminH.Health)

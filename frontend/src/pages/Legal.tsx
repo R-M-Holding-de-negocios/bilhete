@@ -86,7 +86,8 @@ export function Terms() {
           pode pedir o reembolso.
         </li>
         <li>
-          Para pedir cancelamento, escreva para <Contact /> com o número do pedido.
+          Para pedir cancelamento, abra o pedido em Minha conta e use "Quero cancelar esta compra". O pedido é analisado
+          pela equipe e a resposta chega por e-mail. Se preferir, escreva para <Contact /> com o número do pedido.
         </li>
       </ul>
 

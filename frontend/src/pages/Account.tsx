@@ -264,6 +264,7 @@ function Orders() {
                 </div>
                 <div className="flex items-center gap-4">
                   <span className="text-sm tabular-nums">{o.total_cents === 0 ? "Gratuito" : brl.format(o.total_cents / 100)}</span>
+                  {o.refund_open ? <Badge tone="amber">Cancelamento em análise</Badge> : null}
                   <Badge tone={orderStatusBadge[o.status].tone}>{orderStatusBadge[o.status].label}</Badge>
                 </div>
               </Link>

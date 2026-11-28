@@ -36,6 +36,7 @@ var (
 	errPending         = errors.New("já existe uma transferência aberta")
 	errSelf            = errors.New("transferência para si mesmo")
 	errNoTransfer      = errors.New("transferência não encontrada")
+	errRefundOpen      = errors.New("cancelamento da compra em análise")
 )
 
 func (h *Handler) transferFail(w http.ResponseWriter, where string, err error) {
@@ -48,6 +49,9 @@ func (h *Handler) transferFail(w http.ResponseWriter, where string, err error) {
 		httpx.Error(w, http.StatusConflict, "transfer_closed", "O prazo para transferir ingressos deste evento já terminou.")
 	case errors.Is(err, errPending):
 		httpx.Error(w, http.StatusConflict, "transfer_pending", "Já existe uma transferência aberta para este ingresso. Cancele-a antes de fazer outra.")
+	case errors.Is(err, errRefundOpen):
+		httpx.Error(w, http.StatusConflict, "refund_pending",
+			"O cancelamento desta compra está em análise. Desista do pedido de cancelamento para poder transferir.")
 	case errors.Is(err, errSelf):
 		httpx.Invalid(w, "transfer_self", "Informe o e-mail de outra pessoa.")
 	default:
@@ -59,10 +63,12 @@ func (h *Handler) transferFail(w http.ResponseWriter, where string, err error) {
 func transferable(ctx context.Context, tx pgx.Tx, ticketID, holderID string) error {
 	var holder, status string
 	var deadline time.Time
+	var refundOpen bool
 	err := tx.QueryRow(ctx,
-		`SELECT t.holder_user_id, t.status, e.starts_at - make_interval(mins => e.transfer_cutoff_minutes)
+		`SELECT t.holder_user_id, t.status, e.starts_at - make_interval(mins => e.transfer_cutoff_minutes),
+		        EXISTS (SELECT 1 FROM refund_requests WHERE order_id = t.order_id AND status = 'open')
 		 FROM tickets t JOIN events e ON e.id = t.event_id WHERE t.id = $1 FOR UPDATE OF t`, ticketID).
-		Scan(&holder, &status, &deadline)
+		Scan(&holder, &status, &deadline, &refundOpen)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return errNotHolder
@@ -74,6 +80,8 @@ func transferable(ctx context.Context, tx pgx.Tx, ticketID, holderID string) err
 		return errNotTransferable
 	case !time.Now().Before(deadline):
 		return errTooLate
+	case refundOpen:
+		return errRefundOpen
 	}
 	return nil
 }

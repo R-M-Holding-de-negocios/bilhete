@@ -6,11 +6,13 @@ import { api, errorMessage, type EventItem, type Organizer, type OrganizerStatus
 import { formatDateTime, formatDocument, formatPhone } from "../../lib/format";
 import { eventStatusBadge } from "../producer/ProducerHome";
 import { AdminAudit, AdminHealthView, AdminOrders, AdminUsers } from "./Operations";
+import { AdminRefunds } from "./Refunds";
 
 const sections = {
   organizers: "Produtores",
   events: "Eventos",
   orders: "Pedidos",
+  refunds: "Cancelamentos",
   users: "Pessoas",
   audit: "Auditoria",
   health: "Operação",
@@ -51,6 +53,7 @@ export function Admin() {
       {section === "organizers" ? <Organizers /> : null}
       {section === "events" ? <Events /> : null}
       {section === "orders" ? <AdminOrders /> : null}
+      {section === "refunds" ? <AdminRefunds /> : null}
       {section === "users" ? <AdminUsers /> : null}
       {section === "audit" ? <AdminAudit /> : null}
       {section === "health" ? <AdminHealthView /> : null}

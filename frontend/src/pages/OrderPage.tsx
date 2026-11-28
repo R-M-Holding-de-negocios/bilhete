@@ -6,6 +6,7 @@ import { Badge, LoadError, Loading, useLoad } from "../components/ui";
 import { api, errorMessage, type Order, type OrderStatus, type Payment, type PaymentMethod } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatDateTime } from "../lib/format";
+import { RefundBox } from "./RefundBox";
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const money = (cents: number) => brl.format(cents / 100);
@@ -82,6 +83,7 @@ export function OrderPage() {
 
       {order.status === "pending" ? <Pending order={order} onChange={(o) => setData({ order: o })} /> : null}
       {order.status === "paid" ? <Tickets order={order} /> : null}
+      {order.status === "paid" || order.status === "refunded" ? <RefundBox order={order} onChange={reload} /> : null}
       {order.status === "needs_refund" ? (
         <div className="card mt-6 p-5">
           <p className="font-medium">Seu pagamento chegou depois do prazo da reserva e os ingressos já tinham esgotado.</p>

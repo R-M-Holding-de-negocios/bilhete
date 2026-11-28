@@ -59,8 +59,8 @@ As pendências de negócio P1 a P7 da Parte 2 do PLANO.md continuam abertas; as 
 **Sugestão:** informar o e-mail e/ou WhatsApp de atendimento; troca em `frontend/src/lib/site.ts`.
 
 ### N8. Direito de arrependimento (7 dias) em ingressos
-**Contexto:** o rascunho dos Termos diz que compras pela internet podem ser canceladas em até 7 dias (CDC, art. 49), desde que antes do evento. Há discussão jurídica sobre se isso vale para ingressos e se a taxa de serviço é devolvida. Hoje o cancelamento é pedido por e-mail e o admin estorna (D19); não há botão para o comprador.
-**Sugestão:** o advogado define a regra junto com N6. Se valer o arrependimento, dá para adicionar um botão "Cancelar compra" que chama o mesmo estorno.
+**Contexto:** o rascunho dos Termos diz que compras pela internet podem ser canceladas em até 7 dias (CDC, art. 49), desde que antes do evento. Há discussão jurídica sobre se isso vale para ingressos e se a taxa de serviço é devolvida. O comprador já pede pelo site ("Quero cancelar esta compra") e a equipe aprova ou recusa em Admin → Cancelamentos (D28); a tela mostra quantos dias depois da compra veio o pedido e quanto falta para o evento, mas a decisão é manual.
+**Sugestão:** o advogado define a regra junto com N6: prazo, se a taxa de serviço volta, e se o produtor precisa concordar. Com a regra definida, a aprovação dentro do prazo pode ficar automática.
 
 ### N9. Exclusão de conta (LGPD)
 **Contexto:** a exportação de dados é automática (Meus dados → Baixar meus dados). A exclusão é pedida por e-mail ao suporte (D21), porque dados de compras precisam ser guardados pelo prazo legal.

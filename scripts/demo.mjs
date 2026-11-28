@@ -10,6 +10,7 @@ const contas = {
   comprador: { name: "Maria Comprador", email: "maria.demo@example.com" },
   amiga: { name: "Joana Amiga", email: "joana.demo@example.com" },
   produtor: { name: "Carlos Produtor", email: "carlos.demo@example.com" },
+  admin: { name: "Paula Admin", email: "paula.demo@example.com" },
 };
 const day = 864e5;
 const iso = (ms) => new Date(Date.now() + ms).toISOString();
@@ -31,6 +32,8 @@ cleanup("demo");
 const maria = await conta(contas.comprador);
 const joana = await conta(contas.amiga);
 const carlos = await conta(contas.produtor);
+await conta(contas.admin);
+sql(`update users set is_platform_admin = true where email = '${contas.admin.email}'`);
 
 const org = (
   await must(
@@ -135,6 +138,13 @@ await must(maria.call("POST", `/transfers/${of2.id}/cancel`), "cancelar oferta")
 const oJoana = await comprar(joana, forro, { Camarote: 1 });
 await must(joana.call("POST", `/tickets/${oJoana.tickets[0].id}/transfer`, { email: contas.comprador.email }), "oferta da Joana");
 
+// Uma compra a mais no show com cancelamento pedido, para a fila do admin.
+const oCancel = await comprar(maria, show, { Inteira: 1 });
+await must(
+  maria.call("POST", `/orders/${oCancel.id}/refund-request`, { reason: "Comprei duas vezes sem querer, quero cancelar esta." }),
+  "pedir cancelamento",
+);
+
 // Move os eventos passados para trás no tempo.
 for (const ev of [festival, samba]) {
   sql(
@@ -151,7 +161,8 @@ Pronto. Abra http://localhost:5173/entrar
   Compradora:  ${contas.comprador.email}   (Minha conta, histórico, comprovante)
   Amiga:       ${contas.amiga.email}   (recebeu um ingresso transferido)
   Produtor:    ${contas.produtor.email}   (painel do produtor e portaria)
-  Senha das três: veja a constante SENHA no topo de scripts/demo.mjs
+  Admin:       ${contas.admin.email}   (Administração > Cancelamentos)
+  Senha das quatro: veja a constante SENHA no topo de scripts/demo.mjs
 E-mails enviados: http://localhost:8025
 `);
 process.exit(0);

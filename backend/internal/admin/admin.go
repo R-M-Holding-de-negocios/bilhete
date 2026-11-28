@@ -135,7 +135,35 @@ func (h *Handler) Refund(w http.ResponseWriter, r *http.Request) {
 		httpx.Invalid(w, "invalid_reason", "Escreva o motivo do estorno (pelo menos 5 caracteres).")
 		return
 	}
-	ctx := r.Context()
+	status, rerr := h.refundOrder(r.Context(), orderID)
+	if rerr != nil {
+		rerr.write(w)
+		return
+	}
+	h.audit.Log(r.Context(), audit.Entry{UserID: user.ID, Action: "admin.order_refund", Entity: "order", EntityID: orderID,
+		IP: httpx.ClientIP(r), Metadata: map[string]any{"reason": reason, "previous_status": status}})
+	httpx.JSON(w, http.StatusOK, map[string]any{"status": "refunded"})
+}
+
+// refundError é uma recusa do estorno, já com a resposta HTTP.
+type refundError struct {
+	status      int
+	code, msg   string
+	internalErr error
+}
+
+func (e *refundError) write(w http.ResponseWriter) {
+	if e.internalErr != nil {
+		httpx.Internal(w, "estornar", e.internalErr)
+		return
+	}
+	httpx.Error(w, e.status, e.code, e.msg)
+}
+
+// refundOrder devolve o dinheiro pelo gateway (se houve cobrança) e cancela os ingressos.
+// Devolve a situação anterior do pedido.
+func (h *Handler) refundOrder(ctx context.Context, orderID string) (string, *refundError) {
+	internal := func(err error) *refundError { return &refundError{internalErr: err} }
 	var status, provider, externalID, payStatus string
 	err := h.pool.QueryRow(ctx,
 		`SELECT o.status, coalesce(p.provider, ''), coalesce(p.external_id, ''), coalesce(p.status, '')
@@ -144,40 +172,33 @@ func (h *Handler) Refund(w http.ResponseWriter, r *http.Request) {
 		                    WHERE order_id = o.id AND status IN ('confirmed', 'refunded') ORDER BY created_at DESC LIMIT 1) p ON true
 		 WHERE o.id = $1`, orderID).Scan(&status, &provider, &externalID, &payStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
-		httpx.Error(w, http.StatusNotFound, "not_found", "Pedido não encontrado.")
-		return
+		return "", &refundError{status: http.StatusNotFound, code: "not_found", msg: "Pedido não encontrado."}
 	}
 	if err != nil {
-		httpx.Internal(w, "estornar", err)
-		return
+		return "", internal(err)
 	}
 	if status != "paid" && status != "needs_refund" {
-		httpx.Error(w, http.StatusConflict, "not_refundable", "Só pedidos pagos podem ser estornados.")
-		return
+		return status, &refundError{status: http.StatusConflict, code: "not_refundable", msg: "Só pedidos pagos podem ser estornados."}
 	}
 	// Pedido gratuito não tem cobrança: só cancela os ingressos.
 	if externalID != "" && payStatus != "refunded" {
 		if provider != h.gw.Name() {
-			httpx.Error(w, http.StatusConflict, "wrong_gateway", "Este pedido foi pago por outro meio de pagamento. Estorne por lá.")
-			return
+			return status, &refundError{status: http.StatusConflict, code: "wrong_gateway",
+				msg: "Este pedido foi pago por outro meio de pagamento. Estorne por lá."}
 		}
 		if err := h.gw.Refund(ctx, externalID); err != nil {
-			httpx.Error(w, http.StatusBadGateway, "gateway_error", "O meio de pagamento recusou o estorno: "+err.Error())
-			return
+			return status, &refundError{status: http.StatusBadGateway, code: "gateway_error",
+				msg: "O meio de pagamento recusou o estorno: " + err.Error()}
 		}
 		if _, err := h.pool.Exec(ctx, `UPDATE payments SET status = 'refunded', updated_at = now() WHERE provider = $1 AND external_id = $2`,
 			provider, externalID); err != nil {
-			httpx.Internal(w, "estornar", err)
-			return
+			return status, internal(err)
 		}
 	}
 	if _, err := h.orders.MarkRefunded(ctx, orderID); err != nil {
-		httpx.Internal(w, "estornar", err)
-		return
+		return status, internal(err)
 	}
-	h.audit.Log(ctx, audit.Entry{UserID: user.ID, Action: "admin.order_refund", Entity: "order", EntityID: orderID,
-		IP: httpx.ClientIP(r), Metadata: map[string]any{"reason": reason, "previous_status": status}})
-	httpx.JSON(w, http.StatusOK, map[string]any{"status": "refunded"})
+	return status, nil
 }
 
 // ---------- Pessoas ----------

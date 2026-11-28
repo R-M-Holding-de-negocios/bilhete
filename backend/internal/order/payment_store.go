@@ -142,6 +142,11 @@ func (s *Store) MarkRefunded(ctx context.Context, orderID string) (bool, error) 
 		`UPDATE commissions SET status = 'cancelled', updated_at = now() WHERE order_id = $1`, orderID); err != nil {
 		return false, err
 	}
+	// Estornado por qualquer caminho (admin, gateway, chargeback): o pedido de cancelamento aberto está resolvido.
+	if _, err := tx.Exec(ctx,
+		`UPDATE refund_requests SET status = 'approved', decided_at = now() WHERE order_id = $1 AND status = 'open'`, orderID); err != nil {
+		return false, err
+	}
 	return true, tx.Commit(ctx)
 }
 

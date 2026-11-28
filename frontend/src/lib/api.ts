@@ -145,6 +145,38 @@ export type Payment = {
   created_at: string;
 };
 
+export type RefundRequest = {
+  status: "open" | "approved" | "rejected" | "withdrawn";
+  reason: string;
+  response: string;
+  created_at: string;
+  decided_at: string | null;
+};
+
+export type AdminRefundRequest = {
+  id: string;
+  status: RefundRequest["status"];
+  reason: string;
+  response: string;
+  created_at: string;
+  decided_at: string | null;
+  decided_by: string;
+  order_id: string;
+  order_status: OrderStatus;
+  total_cents: number;
+  fee_cents: number;
+  fee_payer: "buyer" | "organizer";
+  paid_at: string | null;
+  method: "" | PaymentMethod;
+  event_title: string;
+  event_starts_at: string;
+  organizer: string;
+  buyer_name: string;
+  buyer_email: string;
+  tickets: number;
+  tickets_used: number;
+};
+
 export type Order = {
   id: string;
   status: OrderStatus;
@@ -162,6 +194,10 @@ export type Order = {
   payment?: Payment;
   /** Quem vendeu (só no pedido aberto). CNPJ vazio quando o produtor é pessoa física. */
   seller?: { name: string; legal_name: string; cnpj: string };
+  /** Último pedido de cancelamento (só no pedido aberto). */
+  refund_request?: RefundRequest;
+  /** Há um pedido de cancelamento em análise. */
+  refund_open: boolean;
 };
 
 export type Coupon = {
@@ -407,6 +443,8 @@ export const api = {
     ),
   order: (id: string) => request<{ order: Order }>("GET", `/orders/${id}`),
   cancelOrder: (id: string) => request<{ order: Order }>("POST", `/orders/${id}/cancel`),
+  requestRefund: (id: string, reason: string) => request<{ status: string }>("POST", `/orders/${id}/refund-request`, { reason }),
+  withdrawRefund: (id: string) => request<void>("POST", `/orders/${id}/refund-request/withdraw`),
   payOrder: (id: string, method: PaymentMethod, cpf: string) =>
     request<{ payment: Payment }>("POST", `/orders/${id}/pay`, { method, cpf }),
   devPayOrder: (id: string) => request<{ order: Order }>("POST", `/orders/${id}/dev-pay`),
@@ -512,6 +550,12 @@ export const api = {
       `/admin/orders?status=${status}&q=${encodeURIComponent(q)}`,
     ),
   adminRefund: (id: string, reason: string) => request<{ status: string }>("POST", `/admin/orders/${id}/refund`, { reason }),
+  adminRefundRequests: (all: boolean) =>
+    request<{ requests: AdminRefundRequest[]; open: number }>("GET", `/admin/refund-requests${all ? "?status=all" : ""}`),
+  adminApproveRefund: (id: string, response: string) =>
+    request<{ status: string }>("POST", `/admin/refund-requests/${id}/approve`, { response }),
+  adminRejectRefund: (id: string, response: string) =>
+    request<{ status: string }>("POST", `/admin/refund-requests/${id}/reject`, { response }),
   adminUsers: (q: string) => request<{ users: AdminUser[] }>("GET", `/admin/users?q=${encodeURIComponent(q)}`),
   adminAudit: (action: string, q: string) =>
     request<{ entries: AuditEntry[] }>("GET", `/admin/audit?action=${encodeURIComponent(action)}&q=${encodeURIComponent(q)}`),

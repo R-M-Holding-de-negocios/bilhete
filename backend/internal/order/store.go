@@ -92,6 +92,17 @@ type Order struct {
 	Tickets       []Ticket     `json:"tickets,omitempty"`
 	Payment       *Payment     `json:"payment,omitempty"`
 	Seller        *Seller      `json:"seller,omitempty"` // só no pedido aberto (comprovante)
+	// Último pedido de cancelamento (só no pedido aberto); RefundOpen vem também na lista.
+	RefundRequest *RefundRequest `json:"refund_request,omitempty"`
+	RefundOpen    bool           `json:"refund_open"`
+}
+
+type RefundRequest struct {
+	Status    string     `json:"status"` // open, approved, rejected, withdrawn
+	Reason    string     `json:"reason"`
+	Response  string     `json:"response"`
+	CreatedAt time.Time  `json:"created_at"`
+	DecidedAt *time.Time `json:"decided_at"`
 }
 
 // Seller é quem vendeu, para o comprovante. CPF de produtor pessoa física não é mostrado (dado pessoal).
@@ -400,12 +411,13 @@ func (s *Store) ExpireDue(ctx context.Context) ([]string, error) {
 // ---------- Leitura ----------
 
 const orderCols = `o.id, o.status, o.subtotal_cents, o.discount_cents, o.fee_cents, o.total_cents, o.fee_payer,
-	o.expires_at, o.paid_at, o.created_at, e.id, e.slug, e.title, e.venue_name, e.city, e.starts_at`
+	o.expires_at, o.paid_at, o.created_at, e.id, e.slug, e.title, e.venue_name, e.city, e.starts_at,
+	EXISTS (SELECT 1 FROM refund_requests rr WHERE rr.order_id = o.id AND rr.status = 'open')`
 
 func scanOrder(row pgx.Row, o *Order) error {
 	return row.Scan(&o.ID, &o.Status, &o.SubtotalCents, &o.DiscountCents, &o.FeeCents, &o.TotalCents, &o.FeePayer,
 		&o.ExpiresAt, &o.PaidAt, &o.CreatedAt,
-		&o.Event.ID, &o.Event.Slug, &o.Event.Title, &o.Event.VenueName, &o.Event.City, &o.Event.StartsAt)
+		&o.Event.ID, &o.Event.Slug, &o.Event.Title, &o.Event.VenueName, &o.Event.City, &o.Event.StartsAt, &o.RefundOpen)
 }
 
 // ListByUser devolve uma página dos pedidos do usuário, do mais novo ao mais antigo.
@@ -492,6 +504,18 @@ func (s *Store) Get(ctx context.Context, userID, orderID string) (Order, error) 
 		return o, err
 	}
 	o.Seller = &seller
+	var rr RefundRequest
+	err = s.pool.QueryRow(ctx,
+		`SELECT status, reason, response, created_at, decided_at FROM refund_requests
+		 WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1`, orderID).
+		Scan(&rr.Status, &rr.Reason, &rr.Response, &rr.CreatedAt, &rr.DecidedAt)
+	switch {
+	case err == nil:
+		o.RefundRequest = &rr
+		o.RefundOpen = rr.Status == "open"
+	case !errors.Is(err, pgx.ErrNoRows):
+		return o, err
+	}
 	o.Payment, err = s.latestPayment(ctx, orderID)
 	return o, err
 }

@@ -55,6 +55,9 @@ var myDataParts = []struct{ key, sql string }{
 	{"transferencias", `SELECT coalesce(json_agg(json_build_object('ingresso', tr.ticket_id, 'para', tr.to_email,
 	                    'situacao', tr.status, 'criada_em', tr.created_at, 'resolvida_em', tr.resolved_at) ORDER BY tr.created_at), '[]')
 	                    FROM ticket_transfers tr WHERE tr.from_user_id = $1 OR tr.to_user_id = $1`},
+	{"pedidos_de_cancelamento", `SELECT coalesce(json_agg(json_build_object('pedido', order_id, 'motivo', reason, 'situacao', status,
+	                             'resposta', response, 'criado_em', created_at, 'decidido_em', decided_at) ORDER BY created_at), '[]')
+	                             FROM refund_requests WHERE user_id = $1`},
 	{"produtores", `SELECT coalesce(json_agg(json_build_object('produtor', g.name, 'papel', m.role, 'desde', m.created_at)), '[]')
 	                FROM organizer_members m JOIN organizers g ON g.id = m.organizer_id WHERE m.user_id = $1`},
 	{"sessoes", `SELECT coalesce(json_agg(json_build_object('ip', ip, 'navegador', user_agent, 'criada_em', created_at,
