@@ -124,6 +124,7 @@ Atualizações seguintes: `scripts/deploy.sh`.
 | `/pedidos/:id` | Comprador | Pedido: reserva, Pix/cartão, ingressos com QR Code |
 | `/pedidos/:id/comprovante` | Comprador | Comprovante da compra para imprimir ou salvar em PDF (não é nota fiscal) |
 | `/ingressos/:id` | Comprador | Um ingresso: QR Code e transferência |
+| `/ingressos/evento/:eventId` | Comprador | Todos os ingressos válidos de um evento, um QR Code por vez (Anterior/Próximo) para mostrar na entrada |
 | `/promoter` | Promoter | Links, vendas e comissões |
 | `/produtor` | Produtor | Cadastro, situação e eventos |
 | `/produtor/eventos/:id` | Produtor (admin) | Dados do evento, ingressos, lotes, cupons, publicação |

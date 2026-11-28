@@ -153,7 +153,7 @@ function NextEvent({ group: g }: { group: EventGroup }) {
         {formatDateTime(g.event.starts_at)} · {g.event.venue_name}, {g.event.city}
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Link to={`/ingressos/${valid[0].id}`} className="btn-primary">
+        <Link to={valid.length > 1 ? `/ingressos/evento/${g.event.id}` : `/ingressos/${valid[0].id}`} className="btn-primary">
           {valid.length > 1 ? `Abrir ingressos (${valid.length})` : "Abrir ingresso"}
         </Link>
         <Link to={`/e/${g.event.slug}`} className="btn-secondary">
@@ -165,15 +165,23 @@ function NextEvent({ group: g }: { group: EventGroup }) {
 }
 
 function EventTickets({ group: g, outgoing }: { group: EventGroup; outgoing: Transfer[] }) {
+  const valid = g.past ? 0 : g.tickets.filter((t) => t.status === "valid").length;
   return (
     <li className="card p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <Link to={`/e/${g.event.slug}`} className="font-semibold hover:underline">
-          {g.event.title}
-        </Link>
-        <p className="text-sm text-zinc-600">
-          {formatDateTime(g.event.starts_at)} · {g.event.venue_name}
-        </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0">
+          <Link to={`/e/${g.event.slug}`} className="font-semibold hover:underline">
+            {g.event.title}
+          </Link>
+          <p className="text-sm text-zinc-600">
+            {formatDateTime(g.event.starts_at)} · {g.event.venue_name}
+          </p>
+        </div>
+        {valid > 1 ? (
+          <Link to={`/ingressos/evento/${g.event.id}`} className="text-sm font-medium text-brand-600 hover:underline">
+            Abrir todos os QR Codes ({valid})
+          </Link>
+        ) : null}
       </div>
       <ul className="mt-3 divide-y divide-zinc-100 border-t border-zinc-100">
         {g.tickets.map((t) => {

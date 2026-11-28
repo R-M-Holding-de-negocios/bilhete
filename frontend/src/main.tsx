@@ -7,6 +7,7 @@ import { Account } from "./pages/Account";
 import { EventPage } from "./pages/EventPage";
 import { PromoterPanel } from "./pages/PromoterPanel";
 import { TicketPage } from "./pages/TicketPage";
+import { EventTicketsPage } from "./pages/EventTicketsPage";
 import { ForgotPassword, ResetPassword } from "./pages/Password";
 import { Privacy, Terms } from "./pages/Legal";
 import { AccountData } from "./pages/AccountData";
@@ -91,6 +92,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="produtor/promoters" element={<RequireAuth><Promoters /></RequireAuth>} />
             <Route path="promoter" element={<RequireAuth><PromoterPanel /></RequireAuth>} />
             <Route path="ingressos/:id" element={<RequireAuth><TicketPage /></RequireAuth>} />
+            <Route path="ingressos/evento/:eventId" element={<RequireAuth><EventTicketsPage /></RequireAuth>} />
             <Route path="portaria" element={<RequireAuth><DoorHome /></RequireAuth>} />
             <Route path="portaria/:orgId/:eventId" element={<RequireAuth><DoorScanner /></RequireAuth>} />
             <Route path="admin" element={<RequireAuth><Admin /></RequireAuth>} />
