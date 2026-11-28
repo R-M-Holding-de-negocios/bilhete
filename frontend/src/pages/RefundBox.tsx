@@ -89,7 +89,7 @@ export function RefundBox({ order, onChange }: { order: Order; onChange: () => v
     <div className="mt-6">
       {rejected}
       {!open ? (
-        <button onClick={() => setOpen(true)} className="cursor-pointer text-sm font-medium text-zinc-600 underline hover:text-zinc-900">
+        <button onClick={() => setOpen(true)} className="tap cursor-pointer text-sm font-medium text-zinc-600 underline hover:text-zinc-900">
           {rr?.status === "rejected" ? "Pedir o cancelamento de novo" : "Quero cancelar esta compra"}
         </button>
       ) : (

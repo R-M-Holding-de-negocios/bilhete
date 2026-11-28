@@ -42,7 +42,7 @@ export function Admin() {
           <button
             key={s}
             onClick={() => setSection(s)}
-            className={`-mb-px cursor-pointer border-b-2 pb-3 ${
+            className={`-mb-px cursor-pointer border-b-2 pb-3 max-sm:min-h-10 max-sm:pt-2 ${
               section === s ? "border-brand-600 text-brand-700" : "border-transparent text-zinc-600 hover:text-zinc-900"
             }`}
           >

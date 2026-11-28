@@ -89,7 +89,7 @@ function TicketTypeCard({ orgId, type, onChange }: { orgId: string; type: Ticket
     <div className="card">
       <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-5 py-3">
         <h3 className="font-semibold">{type.name}</h3>
-        <button onClick={removeType} className="text-sm font-medium text-red-700 hover:underline">
+        <button onClick={removeType} className="tap text-sm font-medium text-red-700 hover:underline">
           Apagar tipo
         </button>
       </div>
@@ -124,10 +124,10 @@ function TicketTypeCard({ orgId, type, onChange }: { orgId: string; type: Ticket
                 </p>
               </div>
               <div className="flex gap-4 text-sm font-medium">
-                <button onClick={() => setEditing(lot.id)} className="text-brand-600 hover:underline">
+                <button onClick={() => setEditing(lot.id)} className="tap text-brand-600 hover:underline">
                   Editar
                 </button>
-                <button onClick={() => removeLot(lot)} className="text-red-700 hover:underline">
+                <button onClick={() => removeLot(lot)} className="tap text-red-700 hover:underline">
                   Apagar
                 </button>
               </div>

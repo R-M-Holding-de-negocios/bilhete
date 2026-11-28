@@ -67,6 +67,12 @@ Com a API rodando. Cada script cria seus dados de teste e apaga no final.
 
 No GitHub, os mesmos testes rodam sozinhos a cada push (`.github/workflows/ci.yml`): formatação, testes do Go, tipos e build do site, e todos os roteiros acima com banco, API e Mailpit de verdade. O resultado aparece na aba **Actions** do repositório e ao lado de cada commit.
 
+### Conferência visual das telas
+
+Com o site e a API rodando e a demonstração criada (`node scripts/demo.mjs`), `npm run telas` (na pasta `frontend`) tira prints de todas as telas, no computador e no tamanho de celular, entrando com cada conta da demonstração. Os prints ficam em `frontend/visual/out/`. O roteiro também aponta o que dá para medir: página que rola para o lado no celular, erro no console, texto cortado e botão menor que um dedo. Para só algumas telas: `npm run telas -- conta`.
+
+Na primeira vez, instale o navegador de teste: `npx playwright install chromium`.
+
 ## Pagamento
 
 O pagamento é feito pelo Asaas: Pix com QR Code na nossa tela e cartão na página segura do Asaas. A parte do produtor vai direto para a conta Asaas dele (split pelo `walletId`, cadastrado pelo admin). O que a documentação do Asaas diz está em [docs/ASAAS.md](docs/ASAAS.md).

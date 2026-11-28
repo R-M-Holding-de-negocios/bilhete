@@ -32,15 +32,18 @@ export function EventEditor() {
         <h1 className="mt-2 text-2xl font-bold tracking-tight">Criar evento</h1>
       )}
 
-      <DetailsForm orgId={orgId} event={event} onSaved={reload} />
+      {/* Evento cancelado não se edita mais: fica só o resumo e o andamento dos reembolsos. */}
+      {event?.status === "cancelled" ? (
+        <CancelEvent orgId={orgId} event={event} onChange={reload} />
+      ) : (
+        <DetailsForm orgId={orgId} event={event} onSaved={reload} />
+      )}
 
-      {event ? (
+      {event?.status === "cancelled" ? null : event ? (
         <>
           <Tickets orgId={orgId} eventId={event.id} ticketTypes={event.ticket_types ?? []} onChange={reload} />
           <Coupons orgId={orgId} eventId={event.id} />
-          {event.status === "published" || event.status === "cancelled" ? (
-            <CancelEvent orgId={orgId} event={event} onChange={reload} />
-          ) : null}
+          {event.status === "published" ? <CancelEvent orgId={orgId} event={event} onChange={reload} /> : null}
         </>
       ) : (
         <p className="mt-6 text-sm text-zinc-600">Depois de salvar, você cadastra os ingressos e os lotes.</p>
@@ -98,8 +101,8 @@ function Header({ orgId, event, onChange }: { orgId: string; event: EventItem; o
       </div>
       {event.status === "cancelled" ? (
         <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-          Evento cancelado. Motivo: {event.cancel_reason}. As vendas pararam e quem comprou está sendo reembolsado (veja o
-          andamento no fim da página).
+          Evento cancelado. Motivo: {event.cancel_reason.replace(/[.!s]+$/, "")}. As vendas pararam e quem comprou é
+          reembolsado automaticamente, com a taxa de serviço.
         </p>
       ) : null}
       {event.status === "suspended" ? (

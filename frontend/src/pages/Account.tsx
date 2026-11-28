@@ -104,7 +104,7 @@ export function Account() {
                     role="tab"
                     aria-selected={tab === key}
                     onClick={() => setTab(key)}
-                    className={`cursor-pointer rounded-md px-3 py-1.5 font-medium ${
+                    className={`min-h-9 cursor-pointer rounded-md px-3 py-1.5 font-medium max-sm:min-h-10 ${
                       tab === key ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-600 hover:text-zinc-900"
                     }`}
                   >

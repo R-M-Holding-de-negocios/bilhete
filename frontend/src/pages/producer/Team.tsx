@@ -114,7 +114,7 @@ function MemberRow({ orgId, member, onChange }: { orgId: string; member: Member;
         <div className="flex items-center gap-2">
           <select
             aria-label={`Papel de ${member.name}`}
-            className="input w-auto py-1.5 text-sm"
+            className="input w-auto py-1.5 text-sm max-sm:min-h-10"
             disabled={busy}
             value={member.role}
             onChange={(e) => run(() => api.updateMember(orgId, member.user_id, e.target.value as Role))}

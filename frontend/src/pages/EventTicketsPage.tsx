@@ -70,15 +70,17 @@ export function EventTicketsPage() {
                   Próximo →
                 </button>
               </div>
-              <div className="flex flex-wrap justify-center gap-1.5" aria-label="Escolher ingresso">
+              <div className="flex flex-wrap justify-center" aria-label="Escolher ingresso">
                 {valid.map((v, n) => (
                   <button
                     key={v.id}
                     onClick={() => setI(n)}
                     aria-label={`Ingresso ${n + 1}`}
                     aria-current={n === at}
-                    className={`h-2.5 w-2.5 cursor-pointer rounded-full ${n === at ? "bg-brand-600" : "bg-zinc-300"}`}
-                  />
+                    className="flex h-10 w-8 cursor-pointer items-center justify-center"
+                  >
+                    <span className={`h-2.5 w-2.5 rounded-full ${n === at ? "bg-brand-600" : "bg-zinc-300"}`} />
+                  </button>
                 ))}
               </div>
             </>

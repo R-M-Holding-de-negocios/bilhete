@@ -97,7 +97,7 @@ function Progress({ orgId, eventId }: { orgId: string; eventId: string }) {
   const total = c.refunded + c.to_refund;
 
   return (
-    <section className="mt-12 rounded-2xl border border-zinc-200 p-5">
+    <section className="mt-6 rounded-2xl border border-zinc-200 p-5">
       <h2 className="text-lg font-semibold tracking-tight">Reembolsos do cancelamento</h2>
       {c.cancelled_at ? <p className="text-sm text-zinc-600">Cancelado em {formatDateTime(c.cancelled_at)}</p> : null}
       <div className="mt-4 h-2 overflow-hidden rounded-full bg-zinc-100" role="progressbar" aria-valuenow={c.refunded} aria-valuemax={total}>

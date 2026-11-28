@@ -19,7 +19,7 @@ body {
 
 /* Peças reutilizadas em todas as telas. */
 @utility btn {
-  @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60;
+  @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60;
 }
 @utility btn-primary {
   @apply btn bg-brand-600 text-white hover:bg-brand-700;
@@ -31,7 +31,11 @@ body {
   @apply btn border border-red-200 bg-white text-red-700 hover:bg-red-50;
 }
 @utility btn-sm {
-  @apply px-3 py-1.5;
+  @apply min-h-8 px-3 py-1.5 max-sm:min-h-10;
+}
+/* Link ou botão só de texto: no celular ganha altura de dedo (40px) sem mudar o visual. */
+@utility tap {
+  @apply max-sm:inline-flex max-sm:min-h-10 max-sm:items-center;
 }
 @utility card {
   @apply rounded-2xl border border-zinc-200 bg-white;
